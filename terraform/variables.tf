@@ -172,6 +172,12 @@ variable "data_lake_writer_instance_types" {
   ]
 }
 
+variable "pixetl_job_memory" {
+  type        = number
+  description = "Memory (MiB) requested by pixETL jobs (PIXETL_JOB_MEMORY). The default matches MAX_MEM's (760000), which only r-family 24xlarge instances can hold. pixETL's memory admission keeps it within whatever it is given; lower it (e.g. ~350000, checked against the ECS-registered memory of an m6id.24xlarge) to let pixETL jobs run on m6id instances. Resample, gdal2tiles and tile-cache jobs keep MAX_MEM."
+  default     = 760000
+}
+
 variable "api_gateway_usage_plans" {
   type        = map(any)
   description = "Throttling limits for API Gateway"

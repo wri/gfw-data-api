@@ -61,6 +61,7 @@ data "template_file" "container_definition" {
     aurora_job_queue_fast       = module.batch_job_queues.aurora_job_queue_fast_arn
     data_lake_job_definition    = module.batch_job_queues.data_lake_job_definition_arn
     data_lake_job_queue         = module.batch_job_queues.data_lake_job_queue_arn
+    pixetl_job_memory           = var.pixetl_job_memory
     tile_cache_job_definition   = module.batch_job_queues.tile_cache_job_definition_arn
     tile_cache_job_queue        = module.batch_job_queues.tile_cache_job_queue_arn
     pixetl_job_definition       = module.batch_job_queues.pixetl_job_definition_arn
