@@ -12,6 +12,7 @@ from ...settings.globals import (
     ON_DEMAND_COMPUTE_JOB_QUEUE,
     PIXETL_CORES,
     PIXETL_JOB_DEFINITION,
+    PIXETL_JOB_MEMORY,
     PIXETL_MAX_MEM,
     POSTGRESQL_CLIENT_JOB_DEFINITION,
     TILE_CACHE_JOB_DEFINITION,
@@ -141,10 +142,21 @@ class PixETLJob(Job):
     job_queue = DATA_LAKE_JOB_QUEUE
     job_definition = PIXETL_JOB_DEFINITION
     vcpus = MAX_CORES
-    memory = MAX_MEM
+    memory = PIXETL_JOB_MEMORY
     num_processes = max(int(MAX_CORES * 2 / 3), 1)
     attempts = 10
     attempt_duration_seconds = int(DEFAULT_JOB_DURATION * 1.5)
+
+
+class ResampleJob(PixETLJob):
+    """Use for resampling raster tiles (resample.sh) in the PixETL image.
+
+    Same queue and job definition as PixETLJob, but sized by MAX_MEM:
+    resample.py does not have pixETL's memory admission, so it keeps the
+    memory it always had when pixETL jobs are given less.
+    """
+
+    memory = MAX_MEM
 
 
 class GDALCOGJob(Job):

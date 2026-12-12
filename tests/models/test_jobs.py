@@ -88,3 +88,38 @@ def test_scaled_pixetl_job_scales_explicit_worker_count():
     job = scale_batch_job(job, zoom_level=7)  # 8 vCPUs
     assert job.process_workers == 4
     assert _env(job)["PROCESS_WORKERS"] == "4"
+
+
+def test_resample_job_keeps_max_mem_while_pixetl_jobs_use_their_own():
+    from app.models.pydantic.jobs import PixETLJob, ResampleJob
+    from app.settings.globals import MAX_MEM, PIXETL_JOB_MEMORY
+
+    assert PixETLJob.__fields__["memory"].default == PIXETL_JOB_MEMORY
+    assert ResampleJob.__fields__["memory"].default == MAX_MEM
+    # Same queue and job definition as PixETLJob.
+    assert ResampleJob.__fields__["job_queue"].default == (
+        PixETLJob.__fields__["job_queue"].default
+    )
+    assert ResampleJob.__fields__["job_definition"].default == (
+        PixETLJob.__fields__["job_definition"].default
+    )
+
+
+def test_scaled_jobs_keep_their_own_memory_per_vcpu():
+    from app.models.pydantic.jobs import ResampleJob
+    from app.tasks.raster_tile_cache_assets.utils import scale_batch_job
+
+    pixetl = scale_batch_job(_pixetl_job(vcpus=96, memory=96 * 3500), zoom_level=6)
+    assert (pixetl.vcpus, pixetl.memory) == (4, 4 * 3500)
+
+    resample = ResampleJob(
+        dataset="test",
+        job_name="resample",
+        command=["resample.sh"],
+        environment=[],
+        callback=callback_constructor(uuid4()),
+        vcpus=96,
+        memory=96 * 7900,
+    )
+    resample = scale_batch_job(resample, zoom_level=6)
+    assert (resample.vcpus, resample.memory) == (4, 4 * 7900)

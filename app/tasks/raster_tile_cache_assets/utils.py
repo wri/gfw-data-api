@@ -12,12 +12,7 @@ from app.models.pydantic.assets import AssetCreateIn
 from app.models.pydantic.creation_options import RasterTileSetSourceCreationOptions
 from app.models.pydantic.jobs import GDAL2TilesJob, Job
 from app.models.pydantic.statistics import RasterStats
-from app.settings.globals import (
-    DEFAULT_JOB_DURATION,
-    MAX_CORES,
-    MAX_MEM,
-    TILE_CACHE_BUCKET,
-)
+from app.settings.globals import DEFAULT_JOB_DURATION, TILE_CACHE_BUCKET
 from app.tasks import Callback, callback_constructor
 from app.tasks.raster_tile_set_assets.utils import (
     JOB_ENV,
@@ -297,9 +292,12 @@ def scale_batch_job(job: Job, zoom_level: int):
 
     cpu_proc_ratio = job.vcpus / job.num_processes
     original_vcpus = job.vcpus
+    # Keep each job type's own memory per vCPU (e.g. PixETLJob's
+    # PIXETL_JOB_MEMORY, ResampleJob's MAX_MEM), not one global ratio.
+    memory_per_vcpu = job.memory / job.vcpus
 
     job.vcpus = min(job.vcpus, math.ceil(2 ** (zoom_level - 4)))
-    job.memory = (MAX_MEM / MAX_CORES) * job.vcpus
+    job.memory = int(memory_per_vcpu * job.vcpus)
     job.num_processes = max(1, int(job.vcpus / cpu_proc_ratio))
     # An explicit pixETL worker count scales with the job; otherwise pixETL
     # derives one from the (now scaled) vCPU allocation itself.
