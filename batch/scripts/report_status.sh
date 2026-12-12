@@ -19,6 +19,14 @@ OUTPUT_FILE="/tmp/${AWS_BATCH_JOB_ID}_output.txt"
 # reduce the NUM_PROCESSES value (thus increasing memory per process)
 if [[ -n $AWS_BATCH_JOB_ATTEMPT ]] && [[ $AWS_BATCH_JOB_ATTEMPT -gt 1 ]]; then
   export NUM_PROCESSES=$(adjust_num_processes.py)
+  # pixETL ignores NUM_PROCESSES: it uses PROCESS_WORKERS when set, and
+  # otherwise derives its worker count from ALLOCATED_VCPUS. Halve whichever
+  # one it will use.
+  if [[ -n $PROCESS_WORKERS ]]; then
+    export PROCESS_WORKERS=$(adjust_num_processes.py "$PROCESS_WORKERS")
+  elif [[ -n $ALLOCATED_VCPUS ]]; then
+    export ALLOCATED_VCPUS=$(adjust_num_processes.py "$ALLOCATED_VCPUS")
+  fi
 fi
 
 # Execute command, save the exit code and output (stdout AND stderr)
