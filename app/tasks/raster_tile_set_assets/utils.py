@@ -12,8 +12,6 @@ from app.settings.globals import (
     AWS_GCS_KEY_SECRET_ARN,
     DEFAULT_JOB_DURATION,
     ENV,
-    MAX_CORES,
-    MAX_MEM,
     S3_ENTRYPOINT_URL,
 )
 from app.tasks import Callback, reader_secrets
@@ -67,20 +65,16 @@ async def create_pixetl_job(
         command += ["--subset", subset]
 
     kwargs = dict()
-    # Experience indicates float jobs take longer...
+    # Experience indicates float jobs take longer. (pixETL's memory admission
+    # now keeps wider data types within the job's memory, so there is no
+    # longer a per-type process count.)
     if "float" in co.data_type:
         kwargs["attempt_duration_seconds"] = int(DEFAULT_JOB_DURATION * 3)
-        kwargs["vcpus"] = MAX_CORES
-        kwargs["memory"] = MAX_MEM
-        kwargs["num_processes"] = MAX_CORES
-        # ...and float64 jobs require twice the memory for the same number of processes.
-        # We can't increase the memory anymore, so halve the processes
-        if "float64" in co.data_type:
-            kwargs["num_processes"] = int(MAX_CORES / 2)
 
     # ...but allow the user to override parallelism and timeout values
     if co.num_processes is not None:
         kwargs["num_processes"] = co.num_processes
+        kwargs["process_workers"] = co.num_processes
     if co.timeout_sec is not None:
         kwargs["attempt_duration_seconds"] = co.timeout_sec
 

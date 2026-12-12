@@ -31,6 +31,9 @@ class Job(StrictBaseModel):
     attempts: int
     attempt_duration_seconds: int
     num_processes: Optional[int] = None
+    # Worker count for pixETL (PROCESS_WORKERS). Leave unset to let pixETL
+    # choose one worker per physical core of the job's vCPU allocation.
+    process_workers: Optional[int] = None
     parents: Optional[List[str]] = None
     # somehow mypy doesn't like the type when declared here?
     callback: Any  # Callable[[UUID, ChangeLog], Coroutine[Any, Any, Awaitable[None]]]
@@ -45,12 +48,26 @@ class Job(StrictBaseModel):
     @validator("vcpus", pre=True, always=True, allow_reuse=True)
     def update_max_cores(cls, v, *, values, **kwargs):
         cls.environment = cls._update_environment(values["environment"], "CORES", v)
+        # pixETL turns the allocation into a worker count for the instance it
+        # lands on (one per physical core). Batch's vCPUs are a CPU share,
+        # not a hard limit, so without this a small job packed onto a large
+        # instance would start a worker per core of the whole instance.
+        cls.environment = cls._update_environment(
+            values["environment"], "ALLOCATED_VCPUS", v
+        )
         return v
 
     @validator("num_processes", pre=True, always=True, allow_reuse=True)
     def update_num_processes(cls, v, *, values, **kwargs):
         cls.environment = cls._update_environment(
             values["environment"], "NUM_PROCESSES", v
+        )
+        return v
+
+    @validator("process_workers", pre=True, always=True, allow_reuse=True)
+    def update_process_workers(cls, v, *, values, **kwargs):
+        cls.environment = cls._update_environment(
+            values["environment"], "PROCESS_WORKERS", v
         )
         return v
 

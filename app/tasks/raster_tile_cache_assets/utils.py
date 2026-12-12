@@ -296,10 +296,17 @@ def scale_batch_job(job: Job, zoom_level: int):
         job.num_processes = job.vcpus
 
     cpu_proc_ratio = job.vcpus / job.num_processes
+    original_vcpus = job.vcpus
 
     job.vcpus = min(job.vcpus, math.ceil(2 ** (zoom_level - 4)))
     job.memory = (MAX_MEM / MAX_CORES) * job.vcpus
     job.num_processes = max(1, int(job.vcpus / cpu_proc_ratio))
+    # An explicit pixETL worker count scales with the job; otherwise pixETL
+    # derives one from the (now scaled) vCPU allocation itself.
+    if job.process_workers is not None:
+        job.process_workers = max(
+            1, int(job.process_workers * job.vcpus / original_vcpus)
+        )
 
     if job.attempt_duration_seconds is None:
         job.attempt_duration_seconds = max(
