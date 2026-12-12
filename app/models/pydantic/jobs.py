@@ -41,7 +41,6 @@ class Job(StrictBaseModel):
     @validator("environment", pre=True, always=True)
     def update_environment(cls, v, *, values, **kwargs):
         v = cls._update_environment(v, "CORES", values.get("vcpus"))
-        v = cls._update_environment(v, "MAX_MEM", values.get("memory"))
         v = cls._update_environment(v, "NUM_PROCESSES", values.get("num_processes"))
         return v
 
@@ -69,11 +68,6 @@ class Job(StrictBaseModel):
         cls.environment = cls._update_environment(
             values["environment"], "PROCESS_WORKERS", v
         )
-        return v
-
-    @validator("memory", pre=True, always=True)
-    def update_max_mem(cls, v, *, values, **kwargs):
-        cls.environment = cls._update_environment(values["environment"], "MAX_MEM", v)
         return v
 
     @staticmethod

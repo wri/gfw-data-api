@@ -27,7 +27,6 @@ def test_jobs_model():
         {"name": "TEST", "value": "TEST"},
         {"name": "CORES", "value": "1"},
         {"name": "ALLOCATED_VCPUS", "value": "1"},
-        {"name": "MAX_MEM", "value": "2"},
     ]
 
     job.vcpus = 45
@@ -35,15 +34,13 @@ def test_jobs_model():
         {"name": "TEST", "value": "TEST"},
         {"name": "CORES", "value": "45"},
         {"name": "ALLOCATED_VCPUS", "value": "45"},
-        {"name": "MAX_MEM", "value": "2"},
     ]
 
-    job.memory = 100
+    job.memory = 100  # not passed on: no batch script reads MAX_MEM
     assert job.environment == [
         {"name": "TEST", "value": "TEST"},
         {"name": "CORES", "value": "45"},
         {"name": "ALLOCATED_VCPUS", "value": "45"},
-        {"name": "MAX_MEM", "value": "100"},
     ]
 
     job.process_workers = 12
