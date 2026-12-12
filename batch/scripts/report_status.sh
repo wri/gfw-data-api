@@ -40,6 +40,11 @@ ESC_COMMAND=$(echo -n "$*" | json_escape)
 
 # Also make sure we don't reveal any sensitive information
 # But we still want to know if the var was set
+# Drop pixETL's resource telemetry (a ~1.5 KB metrics line every few seconds,
+# plus shutdown messages after any error), which would otherwise fill the
+# cropped output and hide the actual error. Every telemetry line, in text or
+# JSON log format, contains "pixetl.telemetry". The full output still goes to
+# the job's logs.
 # Crop output length to be able to send using CURL
 sed -i 's/^AWS_SECRET_ACCESS_KEY.*$/AWS_SECRET_ACCESS_KEY=\*\*\*/g' "$OUTPUT_FILE" # pragma: allowlist secret
 sed -i 's/^PGPASSWORD.*$/PGPASSWORD=\*\*\*/g' "$OUTPUT_FILE"  # pragma: allowlist secret
@@ -50,6 +55,7 @@ ESC_OUTPUT="$(cat $OUTPUT_FILE \
   | sed 's/^PGHOST.*$/PGHOST=\*\*\*/g' \
   | sed 's/^SERVICE_ACCOUNT_TOKEN.*$/SERVICE_ACCOUNT_TOKEN=\*\*\*/g' \
   | sed 's/^GPG_KEY.*$/GPG_KEY=\*\*\*/g' \
+  | grep -v -F 'pixetl.telemetry' \
   | tail -c 1000 \
   | json_escape
 )"
