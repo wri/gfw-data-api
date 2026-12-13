@@ -18,4 +18,4 @@ api_gw_external_app_id         = "f10vmg"
 api_gw_internal_app_id         = "ka6k5w"
 api_gateway_url                = "https://wddlsuo04c.execute-api.us-east-1.amazonaws.com/deploy"
 force_delete_ecr_repos         = true
-pixetl_job_memory              = 350000 # fits m6id.24xlarge (general_nvme); staging/production keep 760000 (r family)
+pixetl_job_memory              = 350000 # fits m6ad.24xlarge (general_nvme); staging/production keep 760000 (r family)
