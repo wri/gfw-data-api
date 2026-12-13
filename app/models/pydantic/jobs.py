@@ -13,6 +13,7 @@ from ...settings.globals import (
     PIXETL_CORES,
     PIXETL_JOB_DEFINITION,
     PIXETL_JOB_MEMORY,
+    PIXETL_JOB_QUEUE,
     PIXETL_MAX_MEM,
     POSTGRESQL_CLIENT_JOB_DEFINITION,
     TILE_CACHE_JOB_DEFINITION,
@@ -137,9 +138,14 @@ class TileCacheJob(Job):
 
 
 class PixETLJob(Job):
-    """Use for raster transformations using PixETL."""
+    """Use for raster transformations using PixETL.
 
-    job_queue = DATA_LAKE_JOB_QUEUE
+    Runs on the pixETL queue, which tries general-purpose (m-family)
+    instances first and falls back to the data lake writer's r family
+    when a job asks for more memory than those have (PIXETL_JOB_MEMORY).
+    """
+
+    job_queue = PIXETL_JOB_QUEUE
     job_definition = PIXETL_JOB_DEFINITION
     vcpus = MAX_CORES
     memory = PIXETL_JOB_MEMORY
@@ -151,11 +157,12 @@ class PixETLJob(Job):
 class ResampleJob(PixETLJob):
     """Use for resampling raster tiles (resample.sh) in the PixETL image.
 
-    Same queue and job definition as PixETLJob, but sized by MAX_MEM:
-    resample.py does not have pixETL's memory admission, so it keeps the
-    memory it always had when pixETL jobs are given less.
+    Same job definition as PixETLJob, but stays on the data lake queue
+    and is sized by MAX_MEM: resample.py does not have pixETL's memory
+    admission, so it keeps the queue and memory it always had.
     """
 
+    job_queue = DATA_LAKE_JOB_QUEUE
     memory = MAX_MEM
 
 

@@ -96,13 +96,25 @@ def test_resample_job_keeps_max_mem_while_pixetl_jobs_use_their_own():
 
     assert PixETLJob.__fields__["memory"].default == PIXETL_JOB_MEMORY
     assert ResampleJob.__fields__["memory"].default == MAX_MEM
-    # Same queue and job definition as PixETLJob.
-    assert ResampleJob.__fields__["job_queue"].default == (
-        PixETLJob.__fields__["job_queue"].default
-    )
+    # Same job definition as PixETLJob.
     assert ResampleJob.__fields__["job_definition"].default == (
         PixETLJob.__fields__["job_definition"].default
     )
+
+
+def test_only_pixetl_jobs_use_the_pixetl_queue():
+    from app.models.pydantic.jobs import (
+        GDAL2TilesJob,
+        GDALDEMJob,
+        PixETLJob,
+        ResampleJob,
+        TileCacheJob,
+    )
+    from app.settings.globals import DATA_LAKE_JOB_QUEUE, PIXETL_JOB_QUEUE
+
+    assert PixETLJob.__fields__["job_queue"].default == PIXETL_JOB_QUEUE
+    for job_class in (ResampleJob, GDALDEMJob, GDAL2TilesJob, TileCacheJob):
+        assert job_class.__fields__["job_queue"].default == DATA_LAKE_JOB_QUEUE
 
 
 def test_scaled_jobs_keep_their_own_memory_per_vcpu():
