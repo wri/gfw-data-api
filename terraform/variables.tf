@@ -172,6 +172,20 @@ variable "data_lake_writer_instance_types" {
   ]
 }
 
+variable "general_nvme_instance_types" {
+  type        = list(string)
+  description = "General-purpose EC2 instances with local NVMe SSDs (required by the compute environment module's user data) for the general_nvme compute environment, which runs pixETL jobs"
+  default = [
+    "m6id.large", "m6id.xlarge", "m6id.2xlarge", "m6id.4xlarge", "m6id.8xlarge", "m6id.12xlarge", "m6id.16xlarge", "m6id.24xlarge"
+  ]
+}
+
+variable "general_nvme_max_vcpus" {
+  type        = number
+  description = "Maximum vCPUs for the general_nvme compute environment. This is in addition to data_lake_max_vcpus, so check the account's EC2 On-Demand vCPU quota."
+  default     = 576
+}
+
 variable "pixetl_job_memory" {
   type        = number
   description = "Memory (MiB) requested by pixETL jobs (PIXETL_JOB_MEMORY). The default matches MAX_MEM's (760000), which only r-family 24xlarge instances can hold. pixETL's memory admission keeps it within whatever it is given; lower it (e.g. ~350000, checked against the ECS-registered memory of an m6id.24xlarge) to let pixETL jobs run on m6id instances. Resample, gdal2tiles and tile-cache jobs keep MAX_MEM."

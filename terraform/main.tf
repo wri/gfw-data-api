@@ -170,6 +170,40 @@ module "batch_data_lake_writer" {
   compute_environment_name = "data_lake_writer"
 }
 
+# General-purpose (m-family) instances with local NVMe, for pixETL jobs.
+# pixETL's memory admission keeps it within the memory it is given, so it
+# does not need the r family. BEST_FIT_PROGRESSIVE lets Batch fall back to
+# other sizes and types when the cheapest one that fits is unavailable,
+# where BEST_FIT would wait. Named for the hardware it provides, not one
+# queue, since queues can share compute environments.
+module "batch_general_nvme" {
+  source = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.13.1"
+  ecs_role_policy_arns = [
+    aws_iam_policy.query_batch_jobs.arn,
+    aws_iam_policy.s3_read_only.arn,
+    data.terraform_remote_state.core.outputs.iam_policy_s3_write_data-lake_arn,
+    data.terraform_remote_state.tile_cache.outputs.tile_cache_bucket_write_policy_arn,
+    data.terraform_remote_state.core.outputs.secrets_postgresql-reader_policy_arn,
+    data.terraform_remote_state.core.outputs.secrets_postgresql-writer_policy_arn,
+    data.terraform_remote_state.core.outputs.secrets_read-gfw-gee-export_policy_arn
+  ]
+  key_pair  = var.key_pair
+  max_vcpus = var.general_nvme_max_vcpus
+  project   = local.project
+  security_group_ids = [
+    data.terraform_remote_state.core.outputs.default_security_group_id,
+    data.terraform_remote_state.core.outputs.postgresql_security_group_id
+  ]
+  subnets                  = data.terraform_remote_state.core.outputs.private_subnet_ids
+  suffix                   = local.name_suffix
+  tags                     = merge(local.tags, { Job = "pixetl" })
+  use_ephemeral_storage    = true
+  launch_type              = "EC2"
+  instance_types           = var.general_nvme_instance_types
+  allocation_strategy      = "BEST_FIT_PROGRESSIVE"
+  compute_environment_name = "general_nvme"
+}
+
 # Creating compute environment for cogify jobs
 # Should always use EC2 instances, since jobs run for so long.
 module "batch_cogify" {
@@ -203,7 +237,7 @@ module "batch_job_queues" {
   source                             = "./modules/batch"
   aurora_compute_environment_arn     = module.batch_aurora_writer.arn
   data_lake_compute_environment_arn  = module.batch_data_lake_writer.arn
-  pixetl_compute_environment_arn     = module.batch_data_lake_writer.arn
+  pixetl_compute_environment_arn     = module.batch_general_nvme.arn
   tile_cache_compute_environment_arn = module.batch_data_lake_writer.arn
   cogify_compute_environment_arn     = module.batch_cogify.arn
   environment                        = var.environment
@@ -224,6 +258,10 @@ module "batch_job_queues" {
   ]
   aurora_max_vcpus = local.aurora_max_vcpus
   gcs_secret       = data.terraform_remote_state.core.outputs.secrets_read-gfw-gee-export_arn
+
+  # pixETL jobs try general_nvme first and overflow to data_lake_writer when
+  # general_nvme can't take them (at max vCPUs, or a job too big for it).
+  pixetl_fallback_compute_environment_arn = module.batch_data_lake_writer.arn
 }
 
 module "api_gateway" {

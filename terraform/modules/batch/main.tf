@@ -45,12 +45,13 @@ resource "aws_batch_job_definition" "pixetl" {
   container_properties = data.template_file.pixetl_container_properties.rendered
 }
 
+# Order matters: Batch tries the queue's compute environments in turn.
 resource "aws_batch_job_queue" "pixetl" {
   name                 = substr("${var.project}-pixetl-job-queue${var.name_suffix}", 0, 64)
   state                = "ENABLED"
   priority             = 1
-  compute_environments = [var.pixetl_compute_environment_arn]
-  depends_on           = [var.pixetl_compute_environment_arn]
+  compute_environments = compact([var.pixetl_compute_environment_arn, var.pixetl_fallback_compute_environment_arn])
+  depends_on           = [var.pixetl_compute_environment_arn, var.pixetl_fallback_compute_environment_arn]
 }
 
 resource "aws_batch_job_queue" "on_demand" {
