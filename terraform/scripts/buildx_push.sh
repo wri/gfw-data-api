@@ -1,42 +1,14 @@
 #!/bin/bash
 #
-# Builds a Docker image with buildx and pushes it to an AWS ECR repository.
+# Builds a Docker image with buildx and pushes it to an ECR repository, with
+# a registry build cache ("<repo>:buildcache-<platforms>") in the same repo.
+# Used as the container_registry module's push_script, via a wrapper that
+# sets BUILD_PLATFORMS (buildx_push_multiarch.sh).
 #
-# Drop-in replacement for gfw-terraform-modules' container_registry module
-# scripts/push.sh (same argument signature), wired up via that module's
-# `push_script` variable override.
+# Usage: ./buildx_push.sh ROOT_DIR REPOSITORY_URL TAG DOCKER_PATH DOCKER_FILE
 #
-# Not usually invoked directly -- terraform/main.tf points push_script at
-# a thin wrapper (buildx_push_multiarch.sh), which sets BUILD_PLATFORMS
-# before delegating here.
-# That's a separate wrapper file rather than a CI env var because this
-# script runs inside the pinned globalforestwatch/terraform container
-# (invoked via a local-exec provisioner), which only forwards the specific
-# env vars terraform/docker/docker-compose.yml lists.
-#
-# Usage (identical positional args to the vendored push.sh):
-#
-#   ./buildx_push.sh ROOT_DIR REPOSITORY_URL TAG DOCKER_PATH DOCKER_FILE
-#
-# Env vars:
-#   BUILD_PLATFORMS - platform(s) to build for, comma-separated (e.g.
-#                     "linux/amd64,linux/arm64" for a multi-arch image).
-#                     Defaults to "linux/arm64" if invoked directly rather
-#                     than through a wrapper.
-#
-# Also pushes/pulls a registry-backed BuildKit cache (a separate tag,
-# "<repo>:buildcache-<arch(es)>", in the same ECR repo the image itself goes
-# to) via --cache-from/--cache-to. This is what actually speeds up a
-# genuine rebuild (e.g. real batch/ changes -- see terraform/scripts/
-# hash_batch.sh for what triggers a rebuild at all): layers unaffected by
-# the change, like universal_batch.dockerfile's from-source tippecanoe
-# compile, get reused instead of rebuilt every time. mode=max caches
-# intermediate layers too, not just the final image, since that compile
-# step specifically is the whole reason this exists. A missing cache ref
-# (e.g. the very first build) is handled gracefully by buildx itself, no
-# special-casing needed here. Expect an extra "buildcache-<arch>" tag to
-# show up in each ECR repo alongside the real image tags -- that's this,
-# working as intended, not something to clean up.
+# BUILD_PLATFORMS: comma-separated platforms, e.g. "linux/amd64,linux/arm64"
+# (default "linux/arm64").
 
 set -euo pipefail
 
@@ -55,31 +27,22 @@ REGION="$(echo "$REPOSITORY_URL" | cut -d. -f4)"
 ECR_URL="$(echo "$REPOSITORY_URL" | cut -d/ -f1)"
 
 if ! docker buildx version > /dev/null 2>&1; then
-  echo "ERROR: 'docker buildx' is not available in this environment." >&2
-  echo "terraform apply runs inside the globalforestwatch/terraform image with" >&2
-  echo "/var/run/docker.sock bind-mounted, so this script talks to the host" >&2
-  echo "Docker daemon -- but the 'docker' CLI invoked here (inside that" >&2
-  echo "container) needs the buildx CLI plugin installed to drive it. Add the" >&2
-  echo "docker-buildx-plugin package to that image, or install the plugin" >&2
-  echo "(https://github.com/docker/buildx#installing) before running terraform apply." >&2
+  echo "ERROR: 'docker buildx' is not available. Install the buildx plugin" >&2
+  echo "in the Terraform image (terraform/docker/Dockerfile)." >&2
   exit 1
 fi
 
 if ! command -v flock > /dev/null 2>&1; then
-  echo "ERROR: 'flock' is not available in this environment (needed to" >&2
-  echo "safely serialize buildx builder creation across the concurrent" >&2
-  echo "Terraform null_resources that invoke this script). It's part of" >&2
-  echo "util-linux, normally preinstalled on Ubuntu-based images -- add the" >&2
-  echo "util-linux package to the orchestration image if it's missing." >&2
+  echo "ERROR: 'flock' (util-linux) is not available; it serializes builder" >&2
+  echo "creation across concurrent Terraform resources." >&2
   exit 1
 fi
 
 aws ecr get-login-password --region "$REGION" | docker login --username AWS \
           --password-stdin "${ECR_URL}"
 
-# Reuse a persistent docker-container builder (required for --push with
-# multiple platforms; the default "docker" driver can't export multi-arch
-# manifests) across invocations instead of creating a new one every time.
+# A persistent docker-container builder: the default "docker" driver can't
+# push multi-platform images.
 BUILDER_LOCK="/tmp/gfw-multiarch-builder.lock"
 (
   flock -x 200
@@ -91,10 +54,7 @@ BUILDER_LOCK="/tmp/gfw-multiarch-builder.lock"
   docker buildx inspect --bootstrap
 ) 200>"$BUILDER_LOCK"
 
-# Derive a cache tag from the platform(s) being built, e.g. "amd64" or,
-# for "linux/amd64,linux/arm64", "amd64-arm64". Builds for different
-# platform sets get different cache tags; a multi-platform cache holds the
-# layers of every platform it was built for.
+# Cache tag per platform set, e.g. "amd64-arm64" for "linux/amd64,linux/arm64".
 CACHE_ARCH="$(echo "$PLATFORMS" | sed -e 's#linux/##g' -e 's#,#-#g' -e 's#/#-#g')"
 CACHE_REF="${REPOSITORY_URL}:buildcache-${CACHE_ARCH}"
 

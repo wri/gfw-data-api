@@ -71,9 +71,7 @@ async def create_pixetl_job(
         command += ["--subset", subset]
 
     kwargs = dict()
-    # Experience indicates float jobs take longer. (pixETL's memory admission
-    # now keeps wider data types within the job's memory, so there is no
-    # longer a per-type process count.)
+    # Experience indicates float jobs take longer.
     if "float" in co.data_type:
         kwargs["attempt_duration_seconds"] = int(DEFAULT_JOB_DURATION * 3)
 

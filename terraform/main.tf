@@ -41,13 +41,9 @@ module "app_docker_image" {
   force_delete = var.force_delete_ecr_repos
 }
 
-# Docker image for PixETL Batch jobs
-#
-# Built for both amd64 and arm64 under one tag (a multi-arch manifest), so
-# its job definition runs on the Graviton general_nvme compute environment
-# (pixETL jobs) and on x86 data_lake_writer (resample jobs). Uses buildx via a custom push_script; hash_script
-# hashes just batch/ plus the target platforms. The deploy workflow
-# registers QEMU so the arm64 half can be built on the x86 runner.
+# Docker image for PixETL Batch jobs, built for amd64 and arm64 under one tag:
+# pixETL jobs run it on Graviton (general_nvme), resample jobs on x86
+# (data_lake_writer). hash_script hashes only batch/ and the platforms.
 module "batch_pixetl_image" {
   source          = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/container_registry?ref=v0.4.2.21"
   image_name      = substr(lower("${local.project}-pixetl${local.name_suffix}"), 0, 64)
@@ -178,19 +174,11 @@ module "batch_data_lake_writer" {
   compute_environment_name = "data_lake_writer"
 }
 
-# General-purpose (m-family) Graviton instances with local NVMe, for pixETL
-# jobs. pixETL's memory admission keeps it within the memory it is given,
-# so it does not need the r family, and on Graviton every vCPU is a whole
-# core (no SMT), so pixETL starts one worker per vCPU. BEST_FIT_PROGRESSIVE
-# lets Batch fall back to other sizes and types when the cheapest one that
-# fits is unavailable, where BEST_FIT would wait. Named for the hardware it
-# provides, not one queue, since queues can share compute environments.
-#
-# The only compute environment on module v0.4.2.22 (architecture, the
-# AL2023 ECS AMI and allocation_strategy). The others stay on v0.4.2.13:
-# moving them would replace them. It is the pixetl queue's only compute
-# environment, so pixETL jobs must fit it (pixetl_job_vcpus and
-# pixetl_job_memory); one that doesn't waits in RUNNABLE.
+# Graviton (arm64) m-family instances with local NVMe: the pixetl queue's only
+# compute environment. pixETL jobs must fit one of its instance types
+# (pixetl_job_vcpus, pixetl_job_memory) or they wait in RUNNABLE.
+# BEST_FIT_PROGRESSIVE falls back to other sizes and types when the cheapest
+# one that fits is unavailable.
 module "batch_general_nvme" {
   source       = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.22"
   architecture = "arm64"

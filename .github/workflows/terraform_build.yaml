@@ -59,11 +59,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # terraform apply builds the pixETL Batch image for amd64 and arm64
-      # (terraform/scripts/buildx_push_multiarch.sh) from inside the
-      # terraform container, against this runner's Docker daemon.
-      # Registering QEMU lets this x86 runner build the arm64 half.
-      - name: Set up QEMU (for the multi-arch pixETL image)
+      # Lets terraform apply build the arm64 half of the multi-arch pixETL
+      # image on this x86 runner.
+      - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
         with:
           platforms: arm64

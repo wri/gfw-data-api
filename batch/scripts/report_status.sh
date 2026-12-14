@@ -19,9 +19,7 @@ OUTPUT_FILE="/tmp/${AWS_BATCH_JOB_ID}_output.txt"
 # reduce the NUM_PROCESSES value (thus increasing memory per process)
 if [[ -n $AWS_BATCH_JOB_ATTEMPT ]] && [[ $AWS_BATCH_JOB_ATTEMPT -gt 1 ]]; then
   export NUM_PROCESSES=$(adjust_num_processes.py)
-  # pixETL ignores NUM_PROCESSES: it uses PROCESS_WORKERS when set, and
-  # otherwise derives its worker count from ALLOCATED_VCPUS. Halve whichever
-  # one it will use.
+  # pixETL uses PROCESS_WORKERS when set, else ALLOCATED_VCPUS; halve that.
   if [[ -n $PROCESS_WORKERS ]]; then
     export PROCESS_WORKERS=$(adjust_num_processes.py "$PROCESS_WORKERS")
   elif [[ -n $ALLOCATED_VCPUS ]]; then
@@ -40,11 +38,7 @@ ESC_COMMAND=$(echo -n "$*" | json_escape)
 
 # Also make sure we don't reveal any sensitive information
 # But we still want to know if the var was set
-# Drop pixETL's resource telemetry (a ~1.5 KB metrics line every few seconds,
-# plus shutdown messages after any error), which would otherwise fill the
-# cropped output and hide the actual error. Every telemetry line, in text or
-# JSON log format, contains "pixetl.telemetry". The full output still goes to
-# the job's logs.
+# Drop pixETL's telemetry lines so the cropped output shows the error
 # Crop output length to be able to send using CURL
 sed -i 's/^AWS_SECRET_ACCESS_KEY.*$/AWS_SECRET_ACCESS_KEY=\*\*\*/g' "$OUTPUT_FILE" # pragma: allowlist secret
 sed -i 's/^PGPASSWORD.*$/PGPASSWORD=\*\*\*/g' "$OUTPUT_FILE"  # pragma: allowlist secret

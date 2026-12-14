@@ -292,15 +292,14 @@ def scale_batch_job(job: Job, zoom_level: int):
 
     cpu_proc_ratio = job.vcpus / job.num_processes
     original_vcpus = job.vcpus
-    # Keep each job type's own memory per vCPU (e.g. PixETLJob's
-    # PIXETL_JOB_MEMORY, ResampleJob's MAX_MEM), not one global ratio.
+    # Memory scales with vCPUs at the job type's own memory per vCPU.
     memory_per_vcpu = job.memory / job.vcpus
 
     job.vcpus = min(job.vcpus, math.ceil(2 ** (zoom_level - 4)))
     job.memory = int(memory_per_vcpu * job.vcpus)
     job.num_processes = max(1, int(job.vcpus / cpu_proc_ratio))
-    # An explicit pixETL worker count scales with the job; otherwise pixETL
-    # derives one from the (now scaled) vCPU allocation itself.
+    # An explicit pixETL worker count scales too; otherwise pixETL derives
+    # one from the scaled vCPU allocation.
     if job.process_workers is not None:
         job.process_workers = max(
             1, int(job.process_workers * job.vcpus / original_vcpus)

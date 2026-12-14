@@ -50,10 +50,9 @@ class Job(StrictBaseModel):
     @validator("vcpus", pre=True, always=True, allow_reuse=True)
     def update_max_cores(cls, v, *, values, **kwargs):
         cls.environment = cls._update_environment(values["environment"], "CORES", v)
-        # pixETL turns the allocation into a worker count for the instance it
-        # lands on (one per physical core). Batch's vCPUs are a CPU share,
-        # not a hard limit, so without this a small job packed onto a large
-        # instance would start a worker per core of the whole instance.
+        # pixETL starts one worker per physical core of this allocation.
+        # Batch's vCPUs are a CPU share, not a limit, so pixETL can't tell
+        # its share of a larger instance without it.
         cls.environment = cls._update_environment(
             values["environment"], "ALLOCATED_VCPUS", v
         )
@@ -158,10 +157,8 @@ class PixETLJob(Job):
 class ResampleJob(PixETLJob):
     """Use for resampling raster tiles (resample.sh) in the PixETL image.
 
-    Same job definition as PixETLJob, but stays on the data lake queue
-    and is sized by MAX_CORES and MAX_MEM: resample.py does not have
-    pixETL's memory admission, so it keeps the queue and size it always
-    had.
+    Same job definition as PixETLJob, on the data lake queue and sized by
+    MAX_CORES and MAX_MEM: resample.py has no memory admission.
     """
 
     job_queue = DATA_LAKE_JOB_QUEUE
