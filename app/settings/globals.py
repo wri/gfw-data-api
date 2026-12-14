@@ -119,16 +119,15 @@ PIXETL_JOB_QUEUE = config("PIXETL_JOB_QUEUE", cast=str)
 ON_DEMAND_COMPUTE_JOB_QUEUE = config("ON_DEMAND_COMPUTE_JOB_QUEUE", cast=str)
 PIXETL_CORES = config("PIXETL_CORES", cast=int, default=48)
 PIXETL_MAX_MEM = config("PIXETL_MAX_MEM", cast=int, default=380000)
-# Memory (MiB) requested by jobs that run pixETL itself (PixETLJob). Separate
-# from MAX_MEM, which also sizes resample, gdal2tiles and tile-cache jobs.
-# pixETL's memory admission keeps it within whatever it is given, so this can
-# be lowered to fit cheaper instance types without touching the other jobs.
-# (PIXETL_MAX_MEM, despite its name, sizes GDALDEMJob.)
-PIXETL_JOB_MEMORY = config("PIXETL_JOB_MEMORY", cast=int, default=MAX_MEM)
-# vCPUs requested by PixETLJob, likewise separate from MAX_CORES (which also
-# sizes resample jobs). Set together with PIXETL_JOB_MEMORY to pick the
-# instance size pixETL jobs land on.
-PIXETL_JOB_VCPUS = config("PIXETL_JOB_VCPUS", cast=int, default=MAX_CORES)
+# Size of jobs that run pixETL itself (PixETLJob), separate from MAX_CORES and
+# MAX_MEM, which size resample, gdal2tiles and tile-cache jobs. pixETL's
+# memory admission keeps it within whatever it is given. PixETLJob runs only
+# on the Graviton general_nvme compute environment, so this must fit one of
+# its instance types; the defaults fit an m8gd.12xlarge (48 vCPUs, 192 GiB).
+# Terraform sets both (pixetl_job_vcpus, pixetl_job_memory).
+# (PIXETL_CORES and PIXETL_MAX_MEM, despite their names, size GDALDEMJob.)
+PIXETL_JOB_MEMORY = config("PIXETL_JOB_MEMORY", cast=int, default=180000)
+PIXETL_JOB_VCPUS = config("PIXETL_JOB_VCPUS", cast=int, default=48)
 PIXETL_DEFAULT_RESAMPLING = config(
     "DEFAULT_RESAMPLING", cast=str, default=ResamplingMethod.nearest.value
 )

@@ -141,9 +141,9 @@ class TileCacheJob(Job):
 class PixETLJob(Job):
     """Use for raster transformations using PixETL.
 
-    Runs on the pixETL queue, which tries general-purpose (m-family)
-    instances first and falls back to the data lake writer's r family
-    when a job asks for more memory than those have (PIXETL_JOB_MEMORY).
+    Runs on the pixETL queue, whose only compute environment is
+    general_nvme (Graviton m8gd), sized by PIXETL_JOB_VCPUS and
+    PIXETL_JOB_MEMORY.
     """
 
     job_queue = PIXETL_JOB_QUEUE

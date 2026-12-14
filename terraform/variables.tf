@@ -174,7 +174,7 @@ variable "data_lake_writer_instance_types" {
 
 variable "general_nvme_instance_types" {
   type        = list(string)
-  description = "General-purpose Graviton (arm64) EC2 instances with local NVMe SSDs (required by the compute environment module's user data) for the general_nvme compute environment, which runs pixETL jobs. Smaller sizes serve pixETL jobs scaled down by zoom level. Leave out m8gd.48xlarge (768 GiB) unless every environment's pixetl_job_memory should be able to land here: it would hold the default 760000 MiB, which now keeps staging and production on data_lake_writer."
+  description = "General-purpose Graviton (arm64) EC2 instances with local NVMe SSDs (required by the compute environment module's user data) for the general_nvme compute environment, which runs pixETL jobs. Smaller sizes serve pixETL jobs scaled down by zoom level."
   default = [
     "m8gd.large", "m8gd.xlarge", "m8gd.2xlarge", "m8gd.4xlarge", "m8gd.8xlarge", "m8gd.12xlarge", "m8gd.16xlarge", "m8gd.24xlarge"
   ]
@@ -188,14 +188,14 @@ variable "general_nvme_max_vcpus" {
 
 variable "pixetl_job_memory" {
   type        = number
-  description = "Memory (MiB) requested by pixETL jobs (PIXETL_JOB_MEMORY). The default matches MAX_MEM's (760000), which only r-family 24xlarge instances can hold. pixETL's memory admission keeps it within whatever it is given; lower it, with pixetl_job_vcpus, to let pixETL jobs run on general_nvme (e.g. 48 vCPUs and 180000 MiB for an m8gd.12xlarge, 192 GiB; check the ECS-registered memory of the instance type). Resample, gdal2tiles and tile-cache jobs keep MAX_MEM."
-  default     = 760000
+  description = "Memory (MiB) requested by pixETL jobs (PIXETL_JOB_MEMORY). pixETL's memory admission keeps it within whatever it is given. With pixetl_job_vcpus it picks the general_nvme instance size: the default, 180000 with 48 vCPUs, fits an m8gd.12xlarge (192 GiB); 350000 with 96 fits an m8gd.24xlarge. It must fit an instance type in general_nvme (check its ECS-registered memory), or pixETL jobs wait in RUNNABLE. Resample, gdal2tiles and tile-cache jobs keep MAX_MEM."
+  default     = 180000
 }
 
 variable "pixetl_job_vcpus" {
   type        = number
-  description = "vCPUs requested by pixETL jobs (PIXETL_JOB_VCPUS). Together with pixetl_job_memory it decides which instance size pixETL jobs land on. The default matches MAX_CORES (96). pixETL starts one worker per physical core of this allocation, so on Graviton (no SMT) 48 vCPUs means 48 workers, the same as 96 vCPUs on x86 with SMT. Resample jobs keep MAX_CORES."
-  default     = 96
+  description = "vCPUs requested by pixETL jobs (PIXETL_JOB_VCPUS). Together with pixetl_job_memory it decides which general_nvme instance size pixETL jobs land on (48: m8gd.12xlarge). On Graviton every vCPU is a whole core, so pixETL starts one worker per vCPU. Resample jobs keep MAX_CORES."
+  default     = 48
 }
 
 variable "api_gateway_usage_plans" {

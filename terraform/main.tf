@@ -45,8 +45,7 @@ module "app_docker_image" {
 #
 # Built for both amd64 and arm64 under one tag (a multi-arch manifest), so
 # its job definition runs on the Graviton general_nvme compute environment
-# and on x86 data_lake_writer (resample jobs, and pixETL jobs that overflow
-# from general_nvme). Uses buildx via a custom push_script; hash_script
+# (pixETL jobs) and on x86 data_lake_writer (resample jobs). Uses buildx via a custom push_script; hash_script
 # hashes just batch/ plus the target platforms. The deploy workflow
 # registers QEMU so the arm64 half can be built on the x86 runner.
 module "batch_pixetl_image" {
@@ -189,8 +188,9 @@ module "batch_data_lake_writer" {
 #
 # The only compute environment on module v0.4.2.22 (architecture, the
 # AL2023 ECS AMI and allocation_strategy). The others stay on v0.4.2.13:
-# moving them would replace them. The pixETL image is multi-arch, so jobs
-# that overflow to data_lake_writer still run on x86.
+# moving them would replace them. It is the pixetl queue's only compute
+# environment, so pixETL jobs must fit it (pixetl_job_vcpus and
+# pixetl_job_memory); one that doesn't waits in RUNNABLE.
 module "batch_general_nvme" {
   source       = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.22"
   architecture = "arm64"
@@ -274,10 +274,6 @@ module "batch_job_queues" {
   ]
   aurora_max_vcpus = local.aurora_max_vcpus
   gcs_secret       = data.terraform_remote_state.core.outputs.secrets_read-gfw-gee-export_arn
-
-  # pixETL jobs try general_nvme first and overflow to data_lake_writer when
-  # general_nvme can't take them (at max vCPUs, or a job too big for it).
-  pixetl_fallback_compute_environment_arn = module.batch_data_lake_writer.arn
 }
 
 module "api_gateway" {

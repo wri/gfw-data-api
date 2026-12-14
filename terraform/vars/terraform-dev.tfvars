@@ -18,9 +18,3 @@ api_gw_external_app_id         = "f10vmg"
 api_gw_internal_app_id         = "ka6k5w"
 api_gateway_url                = "https://wddlsuo04c.execute-api.us-east-1.amazonaws.com/deploy"
 force_delete_ecr_repos         = true
-# pixETL jobs on an m8gd.12xlarge (general_nvme): 48 Graviton cores, 192 GiB.
-# Staging/production keep 96 vCPUs and 760000 MiB, which no general_nvme
-# instance (up to m8gd.24xlarge, 384 GiB) can hold, so their pixETL jobs stay
-# on data_lake_writer (r family).
-pixetl_job_vcpus  = 48
-pixetl_job_memory = 180000
