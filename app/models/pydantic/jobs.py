@@ -12,6 +12,9 @@ from ...settings.globals import (
     ON_DEMAND_COMPUTE_JOB_QUEUE,
     PIXETL_CORES,
     PIXETL_JOB_DEFINITION,
+    PIXETL_JOB_MEMORY,
+    PIXETL_JOB_QUEUE,
+    PIXETL_JOB_VCPUS,
     PIXETL_MAX_MEM,
     POSTGRESQL_CLIENT_JOB_DEFINITION,
     TILE_CACHE_JOB_DEFINITION,
@@ -31,6 +34,9 @@ class Job(StrictBaseModel):
     attempts: int
     attempt_duration_seconds: int
     num_processes: Optional[int] = None
+    # Worker count for pixETL (PROCESS_WORKERS). Leave unset to let pixETL
+    # choose one worker per physical core of the job's vCPU allocation.
+    process_workers: Optional[int] = None
     parents: Optional[List[str]] = None
     # somehow mypy doesn't like the type when declared here?
     callback: Any  # Callable[[UUID, ChangeLog], Coroutine[Any, Any, Awaitable[None]]]
@@ -38,13 +44,18 @@ class Job(StrictBaseModel):
     @validator("environment", pre=True, always=True)
     def update_environment(cls, v, *, values, **kwargs):
         v = cls._update_environment(v, "CORES", values.get("vcpus"))
-        v = cls._update_environment(v, "MAX_MEM", values.get("memory"))
         v = cls._update_environment(v, "NUM_PROCESSES", values.get("num_processes"))
         return v
 
     @validator("vcpus", pre=True, always=True, allow_reuse=True)
     def update_max_cores(cls, v, *, values, **kwargs):
         cls.environment = cls._update_environment(values["environment"], "CORES", v)
+        # pixETL starts one worker per physical core of this allocation.
+        # Batch's vCPUs are a CPU share, not a limit, so pixETL can't tell
+        # its share of a larger instance without it.
+        cls.environment = cls._update_environment(
+            values["environment"], "ALLOCATED_VCPUS", v
+        )
         return v
 
     @validator("num_processes", pre=True, always=True, allow_reuse=True)
@@ -54,9 +65,11 @@ class Job(StrictBaseModel):
         )
         return v
 
-    @validator("memory", pre=True, always=True)
-    def update_max_mem(cls, v, *, values, **kwargs):
-        cls.environment = cls._update_environment(values["environment"], "MAX_MEM", v)
+    @validator("process_workers", pre=True, always=True, allow_reuse=True)
+    def update_process_workers(cls, v, *, values, **kwargs):
+        cls.environment = cls._update_environment(
+            values["environment"], "PROCESS_WORKERS", v
+        )
         return v
 
     @staticmethod
@@ -125,15 +138,33 @@ class TileCacheJob(Job):
 
 
 class PixETLJob(Job):
-    """Use for raster transformations using PixETL."""
+    """Use for raster transformations using PixETL.
+
+    Runs on the pixETL queue, whose only compute environment is
+    general_nvme (Graviton m8gd), sized by PIXETL_JOB_VCPUS and
+    PIXETL_JOB_MEMORY.
+    """
+
+    job_queue = PIXETL_JOB_QUEUE
+    job_definition = PIXETL_JOB_DEFINITION
+    vcpus = PIXETL_JOB_VCPUS
+    memory = PIXETL_JOB_MEMORY
+    num_processes = max(int(PIXETL_JOB_VCPUS * 2 / 3), 1)
+    attempts = 10
+    attempt_duration_seconds = int(DEFAULT_JOB_DURATION * 1.5)
+
+
+class ResampleJob(PixETLJob):
+    """Use for resampling raster tiles (resample.sh) in the PixETL image.
+
+    Same job definition as PixETLJob, on the data lake queue and sized by
+    MAX_CORES and MAX_MEM: resample.py has no memory admission.
+    """
 
     job_queue = DATA_LAKE_JOB_QUEUE
-    job_definition = PIXETL_JOB_DEFINITION
     vcpus = MAX_CORES
     memory = MAX_MEM
     num_processes = max(int(MAX_CORES * 2 / 3), 1)
-    attempts = 10
-    attempt_duration_seconds = int(DEFAULT_JOB_DURATION * 1.5)
 
 
 class GDALCOGJob(Job):

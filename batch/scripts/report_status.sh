@@ -19,6 +19,12 @@ OUTPUT_FILE="/tmp/${AWS_BATCH_JOB_ID}_output.txt"
 # reduce the NUM_PROCESSES value (thus increasing memory per process)
 if [[ -n $AWS_BATCH_JOB_ATTEMPT ]] && [[ $AWS_BATCH_JOB_ATTEMPT -gt 1 ]]; then
   export NUM_PROCESSES=$(adjust_num_processes.py)
+  # pixETL uses PROCESS_WORKERS when set, else ALLOCATED_VCPUS; halve that.
+  if [[ -n $PROCESS_WORKERS ]]; then
+    export PROCESS_WORKERS=$(adjust_num_processes.py "$PROCESS_WORKERS")
+  elif [[ -n $ALLOCATED_VCPUS ]]; then
+    export ALLOCATED_VCPUS=$(adjust_num_processes.py "$ALLOCATED_VCPUS")
+  fi
 fi
 
 # Execute command, save the exit code and output (stdout AND stderr)
@@ -32,6 +38,7 @@ ESC_COMMAND=$(echo -n "$*" | json_escape)
 
 # Also make sure we don't reveal any sensitive information
 # But we still want to know if the var was set
+# Drop pixETL's telemetry lines so the cropped output shows the error
 # Crop output length to be able to send using CURL
 sed -i 's/^AWS_SECRET_ACCESS_KEY.*$/AWS_SECRET_ACCESS_KEY=\*\*\*/g' "$OUTPUT_FILE" # pragma: allowlist secret
 sed -i 's/^PGPASSWORD.*$/PGPASSWORD=\*\*\*/g' "$OUTPUT_FILE"  # pragma: allowlist secret
@@ -42,6 +49,7 @@ ESC_OUTPUT="$(cat $OUTPUT_FILE \
   | sed 's/^PGHOST.*$/PGHOST=\*\*\*/g' \
   | sed 's/^SERVICE_ACCOUNT_TOKEN.*$/SERVICE_ACCOUNT_TOKEN=\*\*\*/g' \
   | sed 's/^GPG_KEY.*$/GPG_KEY=\*\*\*/g' \
+  | grep -v -F 'pixetl.telemetry' \
   | tail -c 1000 \
   | json_escape
 )"

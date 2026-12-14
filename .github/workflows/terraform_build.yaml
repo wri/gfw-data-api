@@ -59,6 +59,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Lets terraform apply build the arm64 half of the multi-arch pixETL
+      # image on this x86 runner.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - name: Deploy production
         if: success() && (github.ref_name == 'master')
         env:
