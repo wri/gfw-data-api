@@ -174,10 +174,9 @@ variable "data_lake_writer_instance_types" {
 
 variable "general_nvme_instance_types" {
   type        = list(string)
-  description = "General-purpose EC2 instances with local NVMe SSDs (required by the compute environment module's user data) for the general_nvme compute environment, which runs pixETL jobs"
+  description = "General-purpose Graviton (arm64) EC2 instances with local NVMe SSDs (required by the compute environment module's user data) for the general_nvme compute environment, which runs pixETL jobs. Smaller sizes serve pixETL jobs scaled down by zoom level. Leave out m8gd.48xlarge (768 GiB) unless every environment's pixetl_job_memory should be able to land here: it would hold the default 760000 MiB, which now keeps staging and production on data_lake_writer."
   default = [
-    "m5ad.large", "m5ad.xlarge", "m5ad.2xlarge", "m5ad.4xlarge", "m5ad.8xlarge", "m5ad.12xlarge", "m5ad.16xlarge", "m5ad.24xlarge",
-
+    "m8gd.large", "m8gd.xlarge", "m8gd.2xlarge", "m8gd.4xlarge", "m8gd.8xlarge", "m8gd.12xlarge", "m8gd.16xlarge", "m8gd.24xlarge"
   ]
 }
 
@@ -189,7 +188,7 @@ variable "general_nvme_max_vcpus" {
 
 variable "pixetl_job_memory" {
   type        = number
-  description = "Memory (MiB) requested by pixETL jobs (PIXETL_JOB_MEMORY). The default matches MAX_MEM's (760000), which only r-family 24xlarge instances can hold. pixETL's memory admission keeps it within whatever it is given; lower it (e.g. ~350000, checked against the ECS-registered memory of an m6id.24xlarge) to let pixETL jobs run on m6id instances. Resample, gdal2tiles and tile-cache jobs keep MAX_MEM."
+  description = "Memory (MiB) requested by pixETL jobs (PIXETL_JOB_MEMORY). The default matches MAX_MEM's (760000), which only r-family 24xlarge instances can hold. pixETL's memory admission keeps it within whatever it is given; lower it, with pixetl_job_vcpus, to let pixETL jobs run on general_nvme (e.g. 48 vCPUs and 180000 MiB for an m8gd.12xlarge, 192 GiB; check the ECS-registered memory of the instance type). Resample, gdal2tiles and tile-cache jobs keep MAX_MEM."
   default     = 760000
 }
 

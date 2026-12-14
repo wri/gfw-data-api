@@ -179,14 +179,21 @@ module "batch_data_lake_writer" {
   compute_environment_name = "data_lake_writer"
 }
 
-# General-purpose (m-family) instances with local NVMe, for pixETL jobs.
-# pixETL's memory admission keeps it within the memory it is given, so it
-# does not need the r family. BEST_FIT_PROGRESSIVE lets Batch fall back to
-# other sizes and types when the cheapest one that fits is unavailable,
-# where BEST_FIT would wait. Named for the hardware it provides, not one
-# queue, since queues can share compute environments.
+# General-purpose (m-family) Graviton instances with local NVMe, for pixETL
+# jobs. pixETL's memory admission keeps it within the memory it is given,
+# so it does not need the r family, and on Graviton every vCPU is a whole
+# core (no SMT), so pixETL starts one worker per vCPU. BEST_FIT_PROGRESSIVE
+# lets Batch fall back to other sizes and types when the cheapest one that
+# fits is unavailable, where BEST_FIT would wait. Named for the hardware it
+# provides, not one queue, since queues can share compute environments.
+#
+# The only compute environment on module v0.4.2.22 (architecture, the
+# AL2023 ECS AMI and allocation_strategy). The others stay on v0.4.2.13:
+# moving them would replace them. The pixETL image is multi-arch, so jobs
+# that overflow to data_lake_writer still run on x86.
 module "batch_general_nvme" {
-  source = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.13.1"
+  source       = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.22"
+  architecture = "arm64"
   ecs_role_policy_arns = [
     aws_iam_policy.query_batch_jobs.arn,
     aws_iam_policy.s3_read_only.arn,
