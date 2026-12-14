@@ -62,6 +62,7 @@ data "template_file" "container_definition" {
     data_lake_job_definition    = module.batch_job_queues.data_lake_job_definition_arn
     data_lake_job_queue         = module.batch_job_queues.data_lake_job_queue_arn
     pixetl_job_memory           = var.pixetl_job_memory
+    pixetl_job_vcpus            = var.pixetl_job_vcpus
     tile_cache_job_definition   = module.batch_job_queues.tile_cache_job_definition_arn
     tile_cache_job_queue        = module.batch_job_queues.tile_cache_job_queue_arn
     pixetl_job_definition       = module.batch_job_queues.pixetl_job_definition_arn

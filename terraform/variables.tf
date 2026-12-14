@@ -193,6 +193,12 @@ variable "pixetl_job_memory" {
   default     = 760000
 }
 
+variable "pixetl_job_vcpus" {
+  type        = number
+  description = "vCPUs requested by pixETL jobs (PIXETL_JOB_VCPUS). Together with pixetl_job_memory it decides which instance size pixETL jobs land on. The default matches MAX_CORES (96). pixETL starts one worker per physical core of this allocation, so on Graviton (no SMT) 48 vCPUs means 48 workers, the same as 96 vCPUs on x86 with SMT. Resample jobs keep MAX_CORES."
+  default     = 96
+}
+
 variable "api_gateway_usage_plans" {
   type        = map(any)
   description = "Throttling limits for API Gateway"

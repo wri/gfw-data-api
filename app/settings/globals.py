@@ -125,6 +125,10 @@ PIXETL_MAX_MEM = config("PIXETL_MAX_MEM", cast=int, default=380000)
 # be lowered to fit cheaper instance types without touching the other jobs.
 # (PIXETL_MAX_MEM, despite its name, sizes GDALDEMJob.)
 PIXETL_JOB_MEMORY = config("PIXETL_JOB_MEMORY", cast=int, default=MAX_MEM)
+# vCPUs requested by PixETLJob, likewise separate from MAX_CORES (which also
+# sizes resample jobs). Set together with PIXETL_JOB_MEMORY to pick the
+# instance size pixETL jobs land on.
+PIXETL_JOB_VCPUS = config("PIXETL_JOB_VCPUS", cast=int, default=MAX_CORES)
 PIXETL_DEFAULT_RESAMPLING = config(
     "DEFAULT_RESAMPLING", cast=str, default=ResamplingMethod.nearest.value
 )

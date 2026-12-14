@@ -90,12 +90,19 @@ def test_scaled_pixetl_job_scales_explicit_worker_count():
     assert _env(job)["PROCESS_WORKERS"] == "4"
 
 
-def test_resample_job_keeps_max_mem_while_pixetl_jobs_use_their_own():
+def test_resample_job_keeps_max_size_while_pixetl_jobs_use_their_own():
     from app.models.pydantic.jobs import PixETLJob, ResampleJob
-    from app.settings.globals import MAX_MEM, PIXETL_JOB_MEMORY
+    from app.settings.globals import (
+        MAX_CORES,
+        MAX_MEM,
+        PIXETL_JOB_MEMORY,
+        PIXETL_JOB_VCPUS,
+    )
 
     assert PixETLJob.__fields__["memory"].default == PIXETL_JOB_MEMORY
+    assert PixETLJob.__fields__["vcpus"].default == PIXETL_JOB_VCPUS
     assert ResampleJob.__fields__["memory"].default == MAX_MEM
+    assert ResampleJob.__fields__["vcpus"].default == MAX_CORES
     # Same job definition as PixETLJob.
     assert ResampleJob.__fields__["job_definition"].default == (
         PixETLJob.__fields__["job_definition"].default
