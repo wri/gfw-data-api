@@ -176,7 +176,8 @@ variable "general_nvme_instance_types" {
   type        = list(string)
   description = "General-purpose Graviton (arm64) EC2 instances with local NVMe SSDs (required by the compute environment module's user data) for the general_nvme compute environment, which runs pixETL jobs. Smaller sizes serve pixETL jobs scaled down by zoom level."
   default = [
-    "m8gd.large", "m8gd.xlarge", "m8gd.2xlarge", "m8gd.4xlarge", "m8gd.8xlarge", "m8gd.12xlarge", "m8gd.16xlarge", "m8gd.24xlarge"
+    "m8gd.large", "m8gd.xlarge", "m8gd.2xlarge", "m8gd.4xlarge", "m8gd.8xlarge", "m8gd.12xlarge", "m8gd.16xlarge", "m8gd.24xlarge",
+    "m9gd.large", "m9gd.xlarge", "m9gd.2xlarge", "m9gd.4xlarge", "m9gd.8xlarge", "m9gd.12xlarge", "m9gd.16xlarge", "m9gd.24xlarge"
   ]
 }
 
