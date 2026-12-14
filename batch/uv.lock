@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.12.*"
 
 [[package]]
@@ -503,7 +503,7 @@ wheels = [
 
 [[package]]
 name = "fiona"
-version = "1.9.6"
+version = "1.10b2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
@@ -511,14 +511,13 @@ dependencies = [
     { name = "click" },
     { name = "click-plugins" },
     { name = "cligj" },
-    { name = "six" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/92/2c/2ab81e38aad8cf4f4e2a7b1c0488750ffc512c108fb244a8b4dd4f196cd3/fiona-1.9.6.tar.gz", hash = "sha256:791b3494f8b218c06ea56f892bd6ba893dfa23525347761d066fb7738acda3b1", size = 411019, upload-time = "2024-03-08T16:10:29.923Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7e/10/28bf2896531a3f8609ed3b51e26fa146c2b68b9144ae6399694a130b6897/fiona-1.10b2.tar.gz", hash = "sha256:5c5bd676fb69d8d9f9c493a6477941f75a78357a3039427e6cadc194a3c8a9a3", size = 440918, upload-time = "2024-07-11T02:15:31.957Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d6/73/f07d18eca6dedb758a70922cdf9fd980c858b5385752e8823dc50c599911/fiona-1.9.6-cp312-cp312-macosx_10_15_x86_64.whl", hash = "sha256:42d8a0e5570948d3821c493b6141866d9a4d7a64edad2be4ecbb89f81904baac", size = 18631081, upload-time = "2024-03-08T16:09:31.098Z" },
-    { url = "https://files.pythonhosted.org/packages/bc/6e/9179e2d1245798784f5111e0626f18e0759d0d9cfa16b32d4e217353df07/fiona-1.9.6-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:39819fb8f5ec6d9971cb01b912b4431615a3d3f50c83798565d8ce41917930db", size = 13864346, upload-time = "2024-03-08T16:09:34.492Z" },
-    { url = "https://files.pythonhosted.org/packages/52/51/bb221c51db8df33eabb160f46a81d5c7819b9691a74876715b478a7caa0e/fiona-1.9.6-cp312-cp312-manylinux2014_x86_64.whl", hash = "sha256:9b53034efdf93ada9295b081e6a8280af7c75496a20df82d4c2ca46d65b85905", size = 15623831, upload-time = "2024-03-08T16:09:38.011Z" },
-    { url = "https://files.pythonhosted.org/packages/0c/a9/fca1698d2f5a1fbaf451659a7bde506bbf7daca72a21ba6201e557df6490/fiona-1.9.6-cp312-cp312-win_amd64.whl", hash = "sha256:1dcd6eca7524535baf2a39d7981b4a46d33ae28c313934a7c3eae62eecf9dfa5", size = 22888459, upload-time = "2024-03-08T16:09:43.004Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/4f/61ed636a380bfe0317e41feed269710b0ee4a784f0792e221fc3a44f1f10/fiona-1.10b2-cp312-cp312-macosx_10_15_x86_64.whl", hash = "sha256:33512d834b1d536f61d2b39c8ceafb9b8ea2df3398856e285f75b37b4244a8d8", size = 16017389, upload-time = "2024-07-11T02:14:36.856Z" },
+    { url = "https://files.pythonhosted.org/packages/03/a9/4596cd2a14a6fae662b7f6f9ecfc2fc20609956b7a785090fb54ca359afc/fiona-1.10b2-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:3688b5a086c41240a59d2e1d0537f3c41644b4ac83b61f760f6e3156e7d81656", size = 14658668, upload-time = "2024-07-11T02:14:40.824Z" },
+    { url = "https://files.pythonhosted.org/packages/88/0e/4fb7f11c926db546295c425f8eb38c53ebafab36ee1e771e69e7020673fb/fiona-1.10b2-cp312-cp312-manylinux2014_x86_64.whl", hash = "sha256:277ed1eb37b34239da29299f10200fda70a296d5282665195950879cbaf254f5", size = 17263553, upload-time = "2024-07-11T02:14:45.352Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/c4/62e8c28d6dd823d0ea36327d7db615d0101be8bb716aebbf6e6248f252e3/fiona-1.10b2-cp312-cp312-win_amd64.whl", hash = "sha256:5e032a4f37cf0d26947e96abd09beaceef32df09048fd182194073278a01dee6", size = 24069737, upload-time = "2024-07-11T02:14:50.488Z" },
 ]
 
 [[package]]
@@ -599,7 +598,7 @@ requires-dist = [
     { name = "click", specifier = "~=8.1.7" },
     { name = "csvkit", specifier = "~=2.0.1" },
     { name = "earthengine-api", specifier = "~=0.1.408" },
-    { name = "fiona", specifier = "~=1.9.6" },
+    { name = "fiona", specifier = ">=1.9.6,<1.11.0" },
     { name = "gsutil", specifier = "~=5.31" },
     { name = "numpy", specifier = "~=1.26.4" },
     { name = "pandas", specifier = "~=2.1.4" },
