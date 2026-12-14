@@ -42,12 +42,21 @@ module "app_docker_image" {
 }
 
 # Docker image for PixETL Batch jobs
+#
+# Built for both amd64 and arm64 under one tag (a multi-arch manifest), so
+# its job definition runs on the Graviton general_nvme compute environment
+# and on x86 data_lake_writer (resample jobs, and pixETL jobs that overflow
+# from general_nvme). Uses buildx via a custom push_script; hash_script
+# hashes just batch/ plus the target platforms. The deploy workflow
+# registers QEMU so the arm64 half can be built on the x86 runner.
 module "batch_pixetl_image" {
-  source          = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/container_registry?ref=v0.4.2.13"
+  source          = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/container_registry?ref=v0.4.2.21"
   image_name      = substr(lower("${local.project}-pixetl${local.name_suffix}"), 0, 64)
   root_dir        = "${path.root}/../"
   docker_path     = "batch"
   docker_filename = "pixetl.dockerfile"
+  push_script     = "${path.root}/scripts/buildx_push_multiarch.sh"
+  hash_script     = "${path.root}/scripts/hash_multiarch.sh"
   force_delete    = var.force_delete_ecr_repos
 }
 
