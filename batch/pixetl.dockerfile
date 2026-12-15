@@ -1,4 +1,4 @@
-FROM globalforestwatch/pixetl:v1.9.7
+FROM globalforestwatch/pixetl:v1.9.9
 
 # Copy scripts
 COPY ./batch/scripts/ /opt/scripts/
