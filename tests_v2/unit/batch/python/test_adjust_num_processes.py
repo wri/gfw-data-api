@@ -1,6 +1,6 @@
 import pytest
 
-from batch.python.adjust_num_processes import calc_num_processes
+from batch.python.adjust_num_processes import calc_num_processes, original_value
 from tests_v2.utils import BatchJobMock
 
 job_descriptions = [
@@ -22,3 +22,9 @@ def test_calc_num_processes(orig_num_processes, expected):
 
     new_cores_val = calc_num_processes(job_id, orig_num_processes, batch_client)
     assert new_cores_val == expected
+
+
+def test_original_value_prefers_argument_then_env():
+    assert original_value(["prog", "48"], {"NUM_PROCESSES": "64"}) == 48
+    assert original_value(["prog"], {"NUM_PROCESSES": "64", "CORES": "96"}) == 64
+    assert original_value(["prog"], {"CORES": "96"}) == 96
