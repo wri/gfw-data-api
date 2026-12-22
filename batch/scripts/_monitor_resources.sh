@@ -13,7 +13,7 @@
 # One line is logged per sample, e.g.:
 #
 #   [monitor] t=00:05:30 cpu=41.2/96 (43%) iowait=1% | mem: rss=85.1G cache=210.4G
-#   used=295.5G limit=744.7G peak_used=412.0G | warp: n=32 rss_sum=70.0G
+#   used=295.5G limit=744.7G peak_used=412.0G | gdal: n=33 rss_sum=70.0G
 #   rss_max=3.1G | aws=3 | /tmp: used=640G free=700G | net: rx=480MB/s tx=210MB/s
 #   | disk: read=0MB/s write=300MB/s
 #
@@ -26,7 +26,9 @@
 #             before it kills anything.
 #   mem cache page cache (file data). It grows to fill free memory and is not a
 #             problem. "used" is rss + cache, which is what the cgroup reports.
-#   warp      gdalwarp processes running now, their total RSS and the largest.
+#   gdal      GDAL processes running now (anything named gdal*: gdalwarp,
+#             gdal_translate, gdaladdo, gdalbuildvrt, gdalinfo, ...), their
+#             total RSS and the largest, and a per-tool count (tools=name:count,...).
 #   net/disk  MB/s over the last interval. net covers all non-loopback
 #             interfaces seen by the container; disk covers all NVMe/xvd
 #             block devices on the host.
@@ -132,15 +134,27 @@ cg_swap_mb() {
   if [[ ${v} =~ ^[0-9]+$ ]]; then echo $(( v / 1048576 )); else echo -1; fi
 }
 
-# Prints "gdalwarp_count gdalwarp_rss_sum_mb gdalwarp_rss_max_mb aws_count".
+# Prints "gdal_count gdal_rss_sum_mb gdal_rss_max_mb aws_count tools". The
+# gdal_* values cover every process named gdal* (gdalwarp, gdal_translate,
+# gdaladdo, gdalbuildvrt, gdalinfo, ...). tools is a "name:count,..." breakdown,
+# or "-" if there are none.
 proc_stats() {
   # Read through cat, not as awk arguments: a process can exit between the
   # glob expanding and the file being opened, and mawk then aborts without
   # running END, which would log a count of 0. cat skips missing files.
   cat /proc/[0-9]*/status 2>/dev/null | awk '
     /^Name:/  { n=$2; if (n=="aws") a++ }
-    /^VmRSS:/ { if (n=="gdalwarp") { c++; s+=$2; if ($2>m) m=$2 } }
-    END { printf "%d %d %d %d\n", c, s/1024, m/1024, a }
+    /^VmRSS:/ { if (n ~ /^gdal/) { c++; s+=$2; if ($2>m) m=$2; cnt[n]++ } }
+    END {
+      k = 0
+      for (name in cnt) names[++k] = name
+      for (i=1; i<=k; i++) for (j=i+1; j<=k; j++)
+        if (names[j] < names[i]) { t=names[i]; names[i]=names[j]; names[j]=t }
+      tools = ""
+      for (i=1; i<=k; i++) tools = tools (i>1 ? "," : "") names[i] ":" cnt[names[i]]
+      if (tools == "") tools = "-"
+      printf "%d %d %d %d %s\n", c, s/1024, m/1024, a, tools
+    }
   '
 }
 
@@ -154,12 +168,12 @@ read -r prev_rx prev_tx < <(net_bytes)
 read -r prev_dr prev_dw < <(disk_bytes)
 read -r prev_si prev_so < <(swap_io_bytes)
 
-peak_cpu_x10=0 peak_rss=0 peak_used=0 peak_warp_max=0 peak_warp_n=0
+peak_cpu_x10=0 peak_rss=0 peak_used=0 peak_gdal_max=0 peak_gdal_n=0
 peak_rx=0 peak_tx=0 peak_dw=0 peak_dr=0 min_free=-1 last_peak_cg=0
 peak_swap=0 peak_cg_swap=0 peak_swin=0 peak_swout=0
 
 summary() {
-  log "summary: peak_cpu=$(awk -v x=${peak_cpu_x10} 'BEGIN{printf "%.1f", x/10}')/${NCPU} peak_rss=${peak_rss}MB peak_used=${peak_used}MB cgroup_peak=${last_peak_cg}MB peak_warp_n=${peak_warp_n} peak_warp_rss_single=${peak_warp_max}MB peak_net_rx=${peak_rx}MB/s peak_net_tx=${peak_tx}MB/s peak_disk_read=${peak_dr}MB/s peak_disk_write=${peak_dw}MB/s min_tmp_free=${min_free}MB peak_swap_used=${peak_swap}MB peak_container_swap=${peak_cg_swap}MB peak_swap_in=${peak_swin}MB/s peak_swap_out=${peak_swout}MB/s"
+  log "summary: peak_cpu=$(awk -v x=${peak_cpu_x10} 'BEGIN{printf "%.1f", x/10}')/${NCPU} peak_rss=${peak_rss}MB peak_used=${peak_used}MB cgroup_peak=${last_peak_cg}MB peak_gdal_n=${peak_gdal_n} peak_gdal_rss_single=${peak_gdal_max}MB peak_net_rx=${peak_rx}MB/s peak_net_tx=${peak_tx}MB/s peak_disk_read=${peak_dr}MB/s peak_disk_write=${peak_dw}MB/s min_tmp_free=${min_free}MB peak_swap_used=${peak_swap}MB peak_container_swap=${peak_cg_swap}MB peak_swap_in=${peak_swin}MB/s peak_swap_out=${peak_swout}MB/s"
 }
 
 SLEEP_PID=""
@@ -196,7 +210,7 @@ while true; do
   prev_io=${io}; prev_tot=${tot}
 
   read -r used rss cache limit cg_peak < <(cg_memory)
-  read -r warp_n warp_sum warp_max aws_n < <(proc_stats)
+  read -r gdal_n gdal_sum gdal_max aws_n gdal_tools < <(proc_stats)
 
   read -r rx tx < <(net_bytes)
   read -r dr dw < <(disk_bytes)
@@ -221,8 +235,8 @@ while true; do
   (( rss > peak_rss )) && peak_rss=${rss}
   (( used > peak_used )) && peak_used=${used}
   (( cg_peak > last_peak_cg )) && last_peak_cg=${cg_peak}
-  (( warp_max > peak_warp_max )) && peak_warp_max=${warp_max}
-  (( warp_n > peak_warp_n )) && peak_warp_n=${warp_n}
+  (( gdal_max > peak_gdal_max )) && peak_gdal_max=${gdal_max}
+  (( gdal_n > peak_gdal_n )) && peak_gdal_n=${gdal_n}
   (( rx_mbs > peak_rx )) && peak_rx=${rx_mbs}
   (( tx_mbs > peak_tx )) && peak_tx=${tx_mbs}
   (( dr_mbs > peak_dr )) && peak_dr=${dr_mbs}
@@ -238,7 +252,7 @@ while true; do
   elapsed=$(( $(date +%s) - START_S ))
   line=$(awk -v el="${elapsed}" -v cpu="${cpu_x10}" -v ncpu="${NCPU}" -v iow="${iowait_pct}" \
     -v rss="${rss}" -v cache="${cache}" -v used="${used}" -v limit="${limit}" -v pk="${cg_peak}" \
-    -v wn="${warp_n}" -v ws="${warp_sum}" -v wm="${warp_max}" -v an="${aws_n}" \
+    -v wn="${gdal_n}" -v ws="${gdal_sum}" -v wm="${gdal_max}" -v wt="${gdal_tools}" -v an="${aws_n}" \
     -v tu="${tmp_used}" -v tf="${tmp_free}" \
     -v rx="${rx_mbs}" -v tx="${tx_mbs}" -v dr="${dr_mbs}" -v dw="${dw_mbs}" \
     -v su="${swap_used}" -v st="${swap_total}" -v si="${swin_mbs}" -v so="${swout_mbs}" -v cs="${cg_swap}" 'BEGIN {
@@ -246,8 +260,8 @@ while true; do
         el/3600, (el%3600)/60, el%60, cpu/10, ncpu, cpu/10/ncpu*100, iow, rss/1024, cache/1024, used/1024
       if (limit > 0) printf " limit=%.1fG", limit/1024
       if (pk > 0)    printf " cgroup_peak=%.1fG", pk/1024
-      printf " | warp: n=%d rss_sum=%.1fG rss_max=%.1fG | aws=%d | /tmp: used=%.0fG free=%.0fG | net: rx=%dMB/s tx=%dMB/s | disk: read=%dMB/s write=%dMB/s",
-        wn, ws/1024, wm/1024, an, tu/1024, tf/1024, rx, tx, dr, dw
+      printf " | gdal: n=%d rss_sum=%.1fG rss_max=%.1fG tools=%s | aws=%d | /tmp: used=%.0fG free=%.0fG | net: rx=%dMB/s tx=%dMB/s | disk: read=%dMB/s write=%dMB/s",
+        wn, ws/1024, wm/1024, wt, an, tu/1024, tf/1024, rx, tx, dr, dw
       if (st > 0) {
         printf " | swap: used=%.1fG/%.1fG in=%dMB/s out=%dMB/s", su/1024, st/1024, si, so
         if (cs >= 0) printf " container=%.1fG", cs/1024
