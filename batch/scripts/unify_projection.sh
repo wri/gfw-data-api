@@ -12,6 +12,14 @@ ME=$(basename "$0")
 
 echo "Reproject to a common CRS"
 
+# Log CPU, memory, disk and network use every MONITOR_INTERVAL_SECONDS (0
+# disables), as "[monitor]" lines in the container log. See
+# _monitor_resources.sh for what they mean.
+. _monitor_helpers.sh
+start_monitor
+
+DOWNLOAD_START=${SECONDS}
+
 src_count=0
 CMD_ARGS=()
 
@@ -47,4 +55,9 @@ for s in "${SRC[@]}"; do
   src_count=$(($src_count+1))
 done
 
+echo "Download phase took $(( SECONDS - DOWNLOAD_START )) s; warping $(( ${#CMD_ARGS[@]} / 4 )) files with 32 processes"
+WARP_START=${SECONDS}
+
 echo "${CMD_ARGS[@]}" | xargs -n 4 -P 32 _warp_and_upload.sh
+
+echo "Warp and upload phase took $(( SECONDS - WARP_START )) s"
