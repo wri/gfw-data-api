@@ -134,11 +134,14 @@ cg_swap_mb() {
 
 # Prints "gdalwarp_count gdalwarp_rss_sum_mb gdalwarp_rss_max_mb aws_count".
 proc_stats() {
-  awk '
+  # Read through cat, not as awk arguments: a process can exit between the
+  # glob expanding and the file being opened, and mawk then aborts without
+  # running END, which would log a count of 0. cat skips missing files.
+  cat /proc/[0-9]*/status 2>/dev/null | awk '
     /^Name:/  { n=$2; if (n=="aws") a++ }
     /^VmRSS:/ { if (n=="gdalwarp") { c++; s+=$2; if ($2>m) m=$2 } }
     END { printf "%d %d %d %d\n", c, s/1024, m/1024, a }
-  ' /proc/[0-9]*/status 2>/dev/null
+  '
 }
 
 # --- state for deltas and peaks ----------------------------------------------
