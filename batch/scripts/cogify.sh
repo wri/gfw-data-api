@@ -17,6 +17,15 @@ set -e
 ME=$(basename "$0")
 . get_arguments.sh "$@"
 
+# Cap the RAM GDAL's dataset pool may use to keep the VRT's source TIFFs open
+# (GDAL >= 3.7). Left unset, GDAL uses 25% of RAM minus GDAL_CACHEMAX, which is
+# negative when GDAL_CACHEMAX is 70%, so the pool may be starved and re-open
+# source files over and over. The value is in bytes; the pool's memory is
+# anonymous RSS on top of GDAL_CACHEMAX, so keep it modest.
+COGIFY_POOL_RAM_MB="${COGIFY_POOL_RAM_MB:-8192}"
+export GDAL_MAX_DATASET_POOL_RAM_USAGE=$(( COGIFY_POOL_RAM_MB * 1024 * 1024 ))
+echo "GDAL_MAX_DATASET_POOL_RAM_USAGE=${GDAL_MAX_DATASET_POOL_RAM_USAGE} (${COGIFY_POOL_RAM_MB} MB)"
+
 # Log CPU, memory, disk and network use every MONITOR_INTERVAL_SECONDS (0
 # disables), as "[monitor]" lines in the container log. See
 # _monitor_resources.sh for what they mean.
