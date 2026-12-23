@@ -17,14 +17,17 @@ set -e
 ME=$(basename "$0")
 . get_arguments.sh "$@"
 
-# Cap the RAM GDAL's dataset pool may use to keep the VRT's source TIFFs open
-# (GDAL >= 3.7). Left unset, GDAL uses 25% of RAM minus GDAL_CACHEMAX, which is
-# negative when GDAL_CACHEMAX is 70%, so the pool may be starved and re-open
-# source files over and over. The value is in bytes; the pool's memory is
-# anonymous RSS on top of GDAL_CACHEMAX, so keep it modest.
-COGIFY_POOL_RAM_MB="${COGIFY_POOL_RAM_MB:-8192}"
-export GDAL_MAX_DATASET_POOL_RAM_USAGE=$(( COGIFY_POOL_RAM_MB * 1024 * 1024 ))
-echo "GDAL_MAX_DATASET_POOL_RAM_USAGE=${GDAL_MAX_DATASET_POOL_RAM_USAGE} (${COGIFY_POOL_RAM_MB} MB)"
+# GDAL's block cache, in MB. It should hold a few rows of blocks across the whole
+# mosaic (a row of 2048 blocks of a 10/40000 UInt16 mosaic is 6 GB); more than
+# that doesn't make GDAL faster, and leaves less memory for everything else.
+CACHEMAX_MB="${COGIFY_CACHEMAX_MB:-16384}"
+
+# Build overviews tile by tile in parallel, while the tiles are being merged,
+# rather than running gdaladdo on the merged raster (0 disables). Only affects
+# block sizes below 2048. See tile_overviews.py.
+TILE_OVERVIEWS="${COGIFY_TILE_OVERVIEWS:-1}"
+# Number of tiles to process at a time; 0 picks one from the CPUs and memory.
+TILE_OVERVIEW_PROCESSES="${COGIFY_TILE_OVERVIEW_PROCESSES:-0}"
 
 # Log CPU, memory, disk and network use every MONITOR_INTERVAL_SECONDS (0
 # disables), as "[monitor]" lines in the container log. See
@@ -32,7 +35,28 @@ echo "GDAL_MAX_DATASET_POOL_RAM_USAGE=${GDAL_MAX_DATASET_POOL_RAM_USAGE} (${COGI
 . _monitor_helpers.sh
 start_monitor
 
+# Stop tile_overviews.py, if running, and the GDAL processes it has started
+TILE_OVERVIEWS_PID=""
+stop_tile_overviews() {
+  if [[ -n "${TILE_OVERVIEWS_PID}" ]]; then
+    kill -- "-${TILE_OVERVIEWS_PID}" 2>/dev/null || kill "${TILE_OVERVIEWS_PID}" 2>/dev/null || true
+    TILE_OVERVIEWS_PID=""
+  fi
+}
+
+cleanup() {
+  stop_tile_overviews
+  stop_monitor
+}
+trap cleanup EXIT
+
+# Names of the merged raster's overview files that are in ${PREFIX}
+list_uploaded_overviews() {
+  aws s3 ls "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr" | awk '{print $NF}' || true
+}
+
 set -x
+NO_DATA_VALUE="${NO_DATA}"
 if [ -n "$NO_DATA" ]; then
     NO_DATA="-a_nodata ${NO_DATA}"
 fi
@@ -61,7 +85,7 @@ if [[ ${BLOCK_SIZE} -ge 2048 ]]; then
   # create VRT of input files so we can use gdal_translate
   gdalbuildvrt "${IMPLEMENTATION}_merged.vrt" *.tif
 
-  gdal_translate -of COG -co COMPRESS=DEFLATE -co PREDICTOR=2 -co BLOCKSIZE="${BLOCK_SIZE}" -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS -co OVERVIEWS=AUTO -co OVERVIEW_RESAMPLING="${RESAMPLE}" --config COMPRESS_OVERVIEW DEFLATE -co SPARSE_OK=TRUE --config GDAL_CACHEMAX 70% --config GDAL_NUM_THREADS ALL_CPUS ${NO_DATA} "${IMPLEMENTATION}_merged.vrt" "${IMPLEMENTATION}.tif"
+  gdal_translate -of COG -co COMPRESS=DEFLATE -co PREDICTOR=2 -co BLOCKSIZE="${BLOCK_SIZE}" -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS -co OVERVIEWS=AUTO -co OVERVIEW_RESAMPLING="${RESAMPLE}" --config COMPRESS_OVERVIEW DEFLATE -co SPARSE_OK=TRUE --config GDAL_CACHEMAX "${CACHEMAX_MB}" --config GDAL_NUM_THREADS ALL_CPUS ${NO_DATA} "${IMPLEMENTATION}_merged.vrt" "${IMPLEMENTATION}.tif"
 else
   if [[ $(aws s3 ls "${PREFIX}/${IMPLEMENTATION}_merged.tif") ]]; then
     aws s3 cp "${PREFIX}/${IMPLEMENTATION}_merged.tif" "${IMPLEMENTATION}_merged.tif"
@@ -69,29 +93,59 @@ else
     # create VRT of input files so we can use gdal_translate
     gdalbuildvrt "${IMPLEMENTATION}_merged.vrt" *.tif
 
+    if [[ "${TILE_OVERVIEWS}" -ne 0 ]]; then
+      tile_overviews.py --vrt "${IMPLEMENTATION}_merged.vrt" --out "${IMPLEMENTATION}_merged_tiles.tif" --resample "${RESAMPLE}" --block_size "${BLOCK_SIZE}" --processes "${TILE_OVERVIEW_PROCESSES}" ${NO_DATA_VALUE:+--nodata="${NO_DATA_VALUE}"} &
+      TILE_OVERVIEWS_PID=$!
+    fi
+
     # merge all rasters into one huge raster using COG block size
-    gdal_translate -of GTiff -co TILED=YES -co BLOCKXSIZE="${BLOCK_SIZE}" -co BLOCKYSIZE="${BLOCK_SIZE}" -co COMPRESS=DEFLATE -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS --config GDAL_CACHEMAX 70% --config GDAL_NUM_THREADS ALL_CPUS ${NO_DATA} "${IMPLEMENTATION}_merged.vrt" "${IMPLEMENTATION}_merged.tif"
+    gdal_translate -of GTiff -co TILED=YES -co BLOCKXSIZE="${BLOCK_SIZE}" -co BLOCKYSIZE="${BLOCK_SIZE}" -co COMPRESS=DEFLATE -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS --config GDAL_CACHEMAX "${CACHEMAX_MB}" --config GDAL_NUM_THREADS ALL_CPUS ${NO_DATA} "${IMPLEMENTATION}_merged.vrt" "${IMPLEMENTATION}_merged.tif"
     aws s3 cp "${IMPLEMENTATION}_merged.tif" "${PREFIX}/${IMPLEMENTATION}_merged.tif"
   fi
 
-  if [[ $(aws s3 ls "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr") ]]; then
-    aws s3 cp "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr" "${IMPLEMENTATION}_merged.tif.ovr"
+  # The overviews are one file (.ovr) if made by gdaladdo, or several (.ovr,
+  # .ovr.ovr, ...) if made by tile_overviews.py. They're uploaded with .ovr last,
+  # so if that one exists they all do.
+  if aws s3 ls "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr" | grep -q '_merged\.tif\.ovr$'; then
+    for f in $(list_uploaded_overviews); do
+      aws s3 cp "${PREFIX}/${f}" "${f}"
+    done
   else
-    # generate overviews externally
-    gdaladdo "${IMPLEMENTATION}_merged.tif" -r "${RESAMPLE}" -ro --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 70% --config COMPRESS_OVERVIEW DEFLATE --config PREDICTOR_OVERVIEW 2 --config ZLEVEL_OVERVIEW 1
-    aws s3 cp "${IMPLEMENTATION}_merged.tif.ovr" "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr"
+    SECONDS_BEFORE_WAIT=${SECONDS}
+    if [[ -n "${TILE_OVERVIEWS_PID}" ]] && wait "${TILE_OVERVIEWS_PID}"; then
+      echo "Waited $(( SECONDS - SECONDS_BEFORE_WAIT ))s after the merge for tile_overviews.py"
+      for f in "${IMPLEMENTATION}"_merged_tiles.tif.ovr*; do
+        mv "${f}" "${f/_merged_tiles.tif/_merged.tif}"
+      done
+    else
+      # generate overviews externally
+      stop_tile_overviews
+      echo "Generating overviews with gdaladdo"
+      gdaladdo "${IMPLEMENTATION}_merged.tif" -r "${RESAMPLE}" -ro --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX "${CACHEMAX_MB}" --config COMPRESS_OVERVIEW DEFLATE --config PREDICTOR_OVERVIEW 2 --config ZLEVEL_OVERVIEW 1
+    fi
+    TILE_OVERVIEWS_PID=""
+
+    # remove any left by an attempt that failed while uploading them
+    for f in $(list_uploaded_overviews); do
+      aws s3 rm "${PREFIX}/${f}"
+    done
+    for f in $(ls -r "${IMPLEMENTATION}"_merged.tif.ovr*); do
+      aws s3 cp "${f}" "${PREFIX}/${f}"
+    done
   fi
 
   # convert to COG using existing overviews, this adds some additional layout optimizations
-  gdal_translate "${IMPLEMENTATION}_merged.tif" "${IMPLEMENTATION}.tif" -of COG -co COMPRESS=DEFLATE -co BLOCKSIZE="${BLOCK_SIZE}" -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS -co OVERVIEWS=FORCE_USE_EXISTING -co SPARSE_OK=TRUE --config GDAL_CACHEMAX 70% --config GDAL_NUM_THREADS ALL_CPUS
+  gdal_translate "${IMPLEMENTATION}_merged.tif" "${IMPLEMENTATION}.tif" -of COG -co COMPRESS=DEFLATE -co BLOCKSIZE="${BLOCK_SIZE}" -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS -co OVERVIEWS=FORCE_USE_EXISTING -co SPARSE_OK=TRUE --config GDAL_CACHEMAX "${CACHEMAX_MB}" --config GDAL_NUM_THREADS ALL_CPUS
 fi
 
 # upload to data lake
 aws s3 cp "${IMPLEMENTATION}.tif" "${TARGET}"
 
-# delete intermediate file
+# delete intermediate files
+for f in $(list_uploaded_overviews); do
+  aws s3 rm "${PREFIX}/${f}"
+done
 aws s3 rm "${PREFIX}/${IMPLEMENTATION}_merged.tif"
-aws s3 rm "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr"
 
 if [ -n "$EXPORT_TO_GEE" ]; then
   export_to_gee.py --dataset "${DATASET}" --implementation "${IMPLEMENTATION}"
