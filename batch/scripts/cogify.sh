@@ -54,8 +54,12 @@ else
     # create VRT of input files so we can use gdal_translate
     gdalbuildvrt "${IMPLEMENTATION}_merged.vrt" *.tif
 
-    # merge all rasters into one huge raster using COG block size
-    gdal_translate -of GTiff -co TILED=YES -co BLOCKXSIZE="${BLOCK_SIZE}" -co BLOCKYSIZE="${BLOCK_SIZE}" -co COMPRESS=DEFLATE -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS --config GDAL_CACHEMAX 70% --config GDAL_NUM_THREADS ALL_CPUS ${NO_DATA} "${IMPLEMENTATION}_merged.vrt" "${IMPLEMENTATION}_merged.tif"
+    # merge all rasters into one huge raster using COG block size. This and the
+    # overviews below are intermediate files that the final gdal_translate
+    # re-encodes, so they use fast ZSTD level 1 compression: the final COG is
+    # byte-identical to using DEFLATE here, and the merge and gdaladdo steps are
+    # faster.
+    gdal_translate -of GTiff -co TILED=YES -co BLOCKXSIZE="${BLOCK_SIZE}" -co BLOCKYSIZE="${BLOCK_SIZE}" -co COMPRESS=ZSTD -co ZSTD_LEVEL=1 -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS --config GDAL_CACHEMAX 70% --config GDAL_NUM_THREADS ALL_CPUS ${NO_DATA} "${IMPLEMENTATION}_merged.vrt" "${IMPLEMENTATION}_merged.tif"
     aws s3 cp "${IMPLEMENTATION}_merged.tif" "${PREFIX}/${IMPLEMENTATION}_merged.tif"
   fi
 
@@ -63,7 +67,7 @@ else
     aws s3 cp "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr" "${IMPLEMENTATION}_merged.tif.ovr"
   else
     # generate overviews externally
-    gdaladdo "${IMPLEMENTATION}_merged.tif" -r "${RESAMPLE}" -ro --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 70% --config COMPRESS_OVERVIEW DEFLATE --config PREDICTOR_OVERVIEW 2 --config ZLEVEL_OVERVIEW 1
+    gdaladdo "${IMPLEMENTATION}_merged.tif" -r "${RESAMPLE}" -ro --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 70% --config COMPRESS_OVERVIEW ZSTD --config ZSTD_LEVEL_OVERVIEW 1
     aws s3 cp "${IMPLEMENTATION}_merged.tif.ovr" "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr"
   fi
 
