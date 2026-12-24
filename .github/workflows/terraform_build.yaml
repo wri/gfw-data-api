@@ -59,8 +59,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Lets terraform apply build the arm64 half of the multi-arch pixETL
-      # image on this x86 runner.
+      # Lets terraform apply build the arm64 half of the multi-arch Batch
+      # images on this x86 runner.
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
         with:
