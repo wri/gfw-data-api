@@ -36,6 +36,9 @@ from typing import Dict, List, Optional, Set, Tuple
 
 EXIT_UNSUITABLE = 3
 
+# gdaladdo stops adding levels once both dimensions are at most this
+SMALLEST_OVERVIEW = 256
+
 # Methods whose result depends only on the pixels under each overview pixel.
 # The others (bilinear, cubic, ...) also read neighbours, which would be missing
 # at tile edges.
@@ -101,11 +104,11 @@ def largest_common_power_of_two(values: Set[int]) -> int:
     return combined & -combined
 
 
-def overview_factors(width: int, height: int, min_size: int) -> List[int]:
-    """The levels gdaladdo -minsize picks: until both sides are at most min_size."""
+def overview_factors(width: int, height: int) -> List[int]:
+    """The levels gdaladdo picks by default."""
     factors: List[int] = []
     factor = 1
-    while max(-(-width // factor), -(-height // factor)) > min_size:
+    while max(-(-width // factor), -(-height // factor)) > SMALLEST_OVERVIEW:
         factor *= 2
         factors.append(factor)
     return factors
@@ -122,7 +125,7 @@ def check_overlaps(rects: List[Rect]) -> None:
 
 
 def plan(
-    vrt: ET.Element, resample: str, nodata: Optional[str], min_size: int
+    vrt: ET.Element, resample: str, nodata: Optional[str]
 ) -> Tuple[List[str], List[int], List[int]]:
     """Return the tiles, the factors to build per tile, and all factors."""
     if resample not in SEAMLESS_METHODS:
@@ -180,7 +183,7 @@ def plan(
 
     limit = largest_common_power_of_two({v for r in tiles.values() for v in r})
     factors = overview_factors(
-        int(vrt.attrib["rasterXSize"]), int(vrt.attrib["rasterYSize"]), min_size
+        int(vrt.attrib["rasterXSize"]), int(vrt.attrib["rasterYSize"])
     )
     tile_factors = [factor for factor in factors if factor <= limit]
     if not tile_factors:
@@ -316,7 +319,7 @@ def default_processes(cache_mb: int) -> int:
 
 def build(args: argparse.Namespace, runner: Runner) -> None:
     vrt = ET.parse(args.vrt).getroot()
-    tiles, tile_factors, factors = plan(vrt, args.resample, args.nodata, args.min_size)
+    tiles, tile_factors, factors = plan(vrt, args.resample, args.nodata)
     processes = args.processes or default_processes(args.tile_cache_mb)
     log(
         f"{len(tiles)} tiles, {processes} at a time; per tile up to "
@@ -397,12 +400,6 @@ def main() -> int:
     parser.add_argument("--resample", required=True)
     parser.add_argument("--block_size", type=int, required=True)
     parser.add_argument("--nodata", help="no-data value the mosaic will be given")
-    parser.add_argument(
-        "--min_size",
-        type=int,
-        default=256,
-        help="stop adding levels once both sides are at most this, as gdaladdo does",
-    )
     parser.add_argument(
         "--chunk_max_size",
         type=int,
