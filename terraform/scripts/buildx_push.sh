@@ -58,11 +58,21 @@ BUILDER_LOCK="/tmp/gfw-multiarch-builder.lock"
 CACHE_ARCH="$(echo "$PLATFORMS" | sed -e 's#linux/##g' -e 's#,#-#g' -e 's#/#-#g')"
 CACHE_REF="${REPOSITORY_URL}:buildcache-${CACHE_ARCH}"
 
+CACHE_FROM=(--cache-from "type=registry,ref=${CACHE_REF}")
+
+# CI builds the arm64 half on an ARM runner first and leaves its build cache
+# here. Reusing it saves emulating that build, which is much slower.
+ARM_CACHE="arm_cache/$(basename "$DOCKER_FILE")"
+if [ -f "$ARM_CACHE/index.json" ]; then
+  echo "Using the arm64 build cache in $ARM_CACHE"
+  CACHE_FROM+=(--cache-from "type=local,src=${ARM_CACHE}")
+fi
+
 docker buildx build \
   --platform "$PLATFORMS" \
   -t "$REPOSITORY_URL":"$TAG" \
   -f "$DOCKER_FILE" \
-  --cache-from "type=registry,ref=${CACHE_REF}" \
+  "${CACHE_FROM[@]}" \
   --cache-to "type=registry,ref=${CACHE_REF},mode=max" \
   --push \
   .
