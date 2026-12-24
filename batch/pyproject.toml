@@ -12,7 +12,6 @@ dependencies = [
     "click~=8.1.7",
     "csvkit~=2.0.1",
     "earthengine-api~=0.1.408",
-    "fiona~=1.9.6",
     "gsutil~=5.31",
     "numpy~=1.26.4",
     "pandas~=2.1.4",
