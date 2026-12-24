@@ -187,6 +187,15 @@ variable "general_nvme_max_vcpus" {
   default     = 576
 }
 
+variable "cogify_instance_types" {
+  type        = list(string)
+  description = "Graviton (arm64) memory optimized instances with local NVMe SSDs for the batch_cogify compute environment. Small sizes serve NDJSON exports. COG jobs (GDALCOGJob: 16 vCPUs, 160000 MiB) need at least an 8xlarge."
+  default = [
+    "r8gd.large", "r8gd.xlarge", "r8gd.2xlarge", "r8gd.4xlarge", "r8gd.8xlarge", "r8gd.12xlarge", "r8gd.16xlarge", "r8gd.24xlarge",
+    "r7gd.large", "r7gd.xlarge", "r7gd.2xlarge", "r7gd.4xlarge", "r7gd.8xlarge", "r7gd.12xlarge", "r7gd.16xlarge"
+  ]
+}
+
 variable "pixetl_job_memory" {
   type        = number
   description = "Memory (MiB) requested by pixETL jobs (PIXETL_JOB_MEMORY). With pixetl_job_vcpus it picks the general_nvme instance size: 180000 with 48 vCPUs fits an m8gd.12xlarge, 350000 with 96 an m8gd.24xlarge. It must fit the ECS-registered memory of a general_nvme instance type, or pixETL jobs wait in RUNNABLE."
