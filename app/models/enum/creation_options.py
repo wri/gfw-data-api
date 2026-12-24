@@ -98,6 +98,18 @@ class TileBlockSize(int, Enum):
     twenty_forty_eight = 2048
 
 
+class Predictor(str, Enum):
+    __doc__ = (
+        "Predictor to apply before compressing. "
+        "`2` stores the differences between neighboring pixels, "
+        "`3` is a variant for floating point data only, "
+        "`auto` uses `3` for floating point data and `2` for anything else."
+    )
+    auto = "auto"
+    two = "2"
+    three = "3"
+
+
 class Srid(str, Enum):
     wgs84 = "epsg:4326"
     web_mercator = "epsg:3857"

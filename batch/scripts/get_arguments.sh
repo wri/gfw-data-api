@@ -167,6 +167,11 @@ do
       shift # past argument
       shift # past value
       ;;
+      --predictor)
+      PREDICTOR="$2"
+      shift # past argument
+      shift # past value
+      ;;
       --prefix)
       PREFIX="$2"
       shift # past argument
