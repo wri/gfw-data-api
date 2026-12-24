@@ -257,7 +257,8 @@ class Runner:
         _, errors = process.communicate()
         with self.lock:
             self.running.discard(process)
-        if process.returncode != 0:
+        # gdaladdo can fail to write blocks, print errors, and still exit with 0
+        if process.returncode != 0 or "ERROR" in errors:
             raise RuntimeError(
                 f"exit code {process.returncode} from {' '.join(command)}: "
                 f"{errors.strip()[-500:]}"
@@ -340,8 +341,10 @@ def build(args: argparse.Namespace, runner: Runner) -> None:
         command += ["--config", "GDAL_CACHEMAX", str(args.tile_cache_mb)]
         command += ["--config", "GDAL_TIFF_OVR_BLOCKSIZE", "512"]
         command += ["--config", "BIGTIFF_OVERVIEW", "IF_SAFER"]
-        for key, value in compression.items():
-            command += ["--config", f"{key}_OVERVIEW", value]
+        # No predictor: these files keep the tiles' NBITS, and libtiff can't use
+        # one with e.g. NBITS=1.
+        command += ["--config", "COMPRESS_OVERVIEW", "DEFLATE"]
+        command += ["--config", "ZLEVEL_OVERVIEW", "1"]
         commands.append(command + [link] + [str(f) for f in tile_factors])
     runner.run_all(commands, processes, "tile overviews")
 
