@@ -326,7 +326,9 @@ def build(args: argparse.Namespace, runner: Runner) -> None:
         f"{tile_factors[-1]}x, whole mosaic up to {factors[-1]}x"
     )
 
-    compression = {"COMPRESS": "DEFLATE", "PREDICTOR": "2", "ZLEVEL": "1"}
+    # These files are temporary, so favor speed over size. Don't add a predictor:
+    # tiles' overviews keep their NBITS, and libtiff can't use one with e.g. NBITS=1.
+    compression = {"COMPRESS": "DEFLATE", "ZLEVEL": "1"}
 
     # Work on links, so that the .ovr files don't appear next to the tiles
     # while something else (the merge) is reading those.
@@ -344,10 +346,8 @@ def build(args: argparse.Namespace, runner: Runner) -> None:
         command += ["--config", "GDAL_CACHEMAX", str(args.tile_cache_mb)]
         command += ["--config", "GDAL_TIFF_OVR_BLOCKSIZE", "512"]
         command += ["--config", "BIGTIFF_OVERVIEW", "IF_SAFER"]
-        # No predictor: these files keep the tiles' NBITS, and libtiff can't use
-        # one with e.g. NBITS=1.
-        command += ["--config", "COMPRESS_OVERVIEW", "DEFLATE"]
-        command += ["--config", "ZLEVEL_OVERVIEW", "1"]
+        for key, value in compression.items():
+            command += ["--config", f"{key}_OVERVIEW", value]
         commands.append(command + [link] + [str(f) for f in tile_factors])
     runner.run_all(commands, processes, "tile overviews")
 
