@@ -36,7 +36,7 @@ RUN mkdir -p /opt/src
 WORKDIR /opt/src
 RUN curl https://codeload.github.com/felt/tippecanoe/tar.gz/${TIPPECANOE_VERSION} | tar -xz \
     && cd /opt/src/tippecanoe-${TIPPECANOE_VERSION} \
-    && make \
+    && make -j"$(nproc)" \
     && make install \
     && rm -R /opt/src/tippecanoe-${TIPPECANOE_VERSION}
 

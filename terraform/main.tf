@@ -55,13 +55,17 @@ module "batch_pixetl_image" {
   force_delete    = var.force_delete_ecr_repos
 }
 
-# Docker image for all Batch jobs except those requiring PixETL
+# Docker image for all Batch jobs except those requiring PixETL, built for amd64
+# and arm64 under one tag, like batch_pixetl_image: jobs on the on-demand queue
+# run it on Graviton (batch_cogify), all others on x86.
 module "batch_universal_image" {
-  source          = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/container_registry?ref=v0.4.2.13"
+  source          = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/container_registry?ref=v0.4.2.21"
   image_name      = substr(lower("${local.project}-universal${local.name_suffix}"), 0, 64)
   root_dir        = "${path.root}/../"
   docker_path     = "batch"
   docker_filename = "universal_batch.dockerfile"
+  push_script     = "${path.root}/scripts/buildx_push_multiarch.sh"
+  hash_script     = "${path.root}/scripts/hash_multiarch.sh"
   # Only force delete ECR repos in dev, just in case
   force_delete = var.force_delete_ecr_repos
 }
