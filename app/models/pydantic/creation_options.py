@@ -12,6 +12,7 @@ from ..enum.creation_options import (
     Delimiters,
     IndexType,
     PartitionType,
+    Predictor,
     RasterDrivers,
     TableDrivers,
     TileBlockSize,
@@ -482,6 +483,22 @@ class COGCreationOptions(StrictBaseModel):
             "that creates the COG"
         ),
     )
+    predictor: Optional[Predictor] = Field(
+        None,
+        description=(
+            "Predictor to use when compressing the COG. Never changes pixel "
+            "values, only the file size. Tends to help with smoothly varying "
+            "data, and to make categorical data larger. `2` stores the "
+            "differences between neighboring pixels, `3` is a variant for "
+            "floating point data only, and `auto` uses `3` for floating point "
+            "data and `2` for anything else. If left blank, none is used."
+        ),
+    )
+
+    @validator("predictor", pre=True)
+    def accept_integer_predictor(cls, v):
+        """Allow 2 and 3 as well as "2" and "3"."""
+        return str(v) if type(v) is int else v
 
 
 class DynamicVectorTileCacheCreationOptions(TileCacheBaseModel):

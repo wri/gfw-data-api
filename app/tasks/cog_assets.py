@@ -1,6 +1,6 @@
+import json
 from typing import Any, Callable, Coroutine, Dict
 from uuid import UUID
-import json
 
 from app.crud.assets import get_asset
 from app.models.enum.assets import AssetType
@@ -62,7 +62,11 @@ async def create_cogify_job(
         source_asset: ORMAsset = await get_asset(UUID(source_asset_id))
         srid = infer_srid_from_grid(source_asset.creation_options["grid"])
         asset_uri = get_asset_uri(
-            dataset, version, AssetType.raster_tile_set, source_asset.creation_options, srid
+            dataset,
+            version,
+            AssetType.raster_tile_set,
+            source_asset.creation_options,
+            srid,
         )
         # get folder of tiles
         source_uri = "/".join(asset_uri.split("/")[:-1]) + "/"
@@ -104,6 +108,8 @@ async def create_cogify_job(
 
     if creation_options.no_data is not None:
         command += ["-n", json.dumps(creation_options.no_data)]
+    if creation_options.predictor is not None:
+        command += ["--predictor", creation_options.predictor.value]
     if creation_options.export_to_gee:
         command += ["--export_to_gee"]
 

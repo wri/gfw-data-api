@@ -12,6 +12,7 @@ set -e
 # optional arguments
 # -G | --export_to_gee
 # -n | --no_data
+# --predictor (auto, 2 or 3; none if omitted)
 # --prefix (no longer used)
 
 ME=$(basename "$0")
@@ -37,6 +38,18 @@ TILE_OVERVIEW_PROCESSES="${COGIFY_TILE_OVERVIEW_PROCESSES:-0}"
 # _monitor_resources.sh for what they mean.
 . _monitor_helpers.sh
 start_monitor
+
+# Predictor for the COG, by the names GDAL's COG driver has for them
+case "${PREDICTOR}" in
+  "") COG_PREDICTOR="NO" ;;
+  auto) COG_PREDICTOR="YES" ;;
+  2) COG_PREDICTOR="STANDARD" ;;
+  3) COG_PREDICTOR="FLOATING_POINT" ;;
+  *)
+    echo "ERROR: --predictor must be auto, 2 or 3, not '${PREDICTOR}'"
+    exit 1
+    ;;
+esac
 
 # Stop tile_overviews.py, if running, and the GDAL processes it has started
 TILE_OVERVIEWS_PID=""
@@ -84,6 +97,12 @@ CHUNK_MAX_SIZE=$(( (2 * BLOCK_SIZE + 16) * (2 * BLOCK_SIZE + 16) * 8 ))
 # create VRT of input files so we can use gdal_translate
 gdalbuildvrt merged.vrt *.tif
 
+# GDAL would only complain about this when making the COG, after all the other work
+if [[ "${COG_PREDICTOR}" == "FLOATING_POINT" ]] && ! gdalinfo merged.vrt | grep -q "Type=Float"; then
+  echo "ERROR: predictor 3 only works with floating point data. Use 2 or auto instead."
+  exit 1
+fi
+
 if [[ "${TILE_OVERVIEWS}" -ne 0 ]]; then
   tile_overviews.py --vrt merged.vrt --out tiles_merged.tif --resample "${RESAMPLE}" --block_size "${BLOCK_SIZE}" --chunk_max_size "${CHUNK_MAX_SIZE}" --processes "${TILE_OVERVIEW_PROCESSES}" ${NO_DATA_VALUE:+--nodata="${NO_DATA_VALUE}"} &
   TILE_OVERVIEWS_PID=$!
@@ -107,7 +126,7 @@ else
 fi
 
 # convert to COG using existing overviews, this adds some additional layout optimizations
-gdal_translate merged.tif cog.tif -of COG -co COMPRESS=DEFLATE -co BLOCKSIZE="${BLOCK_SIZE}" -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS -co OVERVIEWS=FORCE_USE_EXISTING -co SPARSE_OK=TRUE --config GDAL_CACHEMAX "${CACHEMAX_MB}" --config GDAL_NUM_THREADS ALL_CPUS
+gdal_translate merged.tif cog.tif -of COG -co COMPRESS=DEFLATE -co PREDICTOR="${COG_PREDICTOR}" -co BLOCKSIZE="${BLOCK_SIZE}" -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS -co OVERVIEWS=FORCE_USE_EXISTING -co SPARSE_OK=TRUE --config GDAL_CACHEMAX "${CACHEMAX_MB}" --config GDAL_NUM_THREADS ALL_CPUS
 
 # upload to data lake
 aws s3 cp cog.tif "${TARGET}"
