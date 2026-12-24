@@ -122,7 +122,7 @@ if [[ -n "${TILE_OVERVIEWS_PID}" ]] && wait "${TILE_OVERVIEWS_PID}"; then
 else
   stop_tile_overviews
   echo "Generating overviews with gdaladdo"
-  gdaladdo merged.tif -r "${RESAMPLE}" -ro --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX "${CACHEMAX_MB}" --config GDAL_OVR_CHUNK_MAX_SIZE "${CHUNK_MAX_SIZE}" --config COMPRESS_OVERVIEW DEFLATE --config PREDICTOR_OVERVIEW 2 --config ZLEVEL_OVERVIEW 1
+  gdaladdo merged.tif -r "${RESAMPLE}" -ro --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX "${CACHEMAX_MB}" --config GDAL_OVR_CHUNK_MAX_SIZE "${CHUNK_MAX_SIZE}" --config COMPRESS_OVERVIEW DEFLATE --config ZLEVEL_OVERVIEW 1
 fi
 
 # convert to COG using existing overviews, this adds some additional layout optimizations
