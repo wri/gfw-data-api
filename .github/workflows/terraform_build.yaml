@@ -26,17 +26,39 @@ jobs:
           path: ${{ matrix.cobertura }}
 
   # Jobs on the on-demand queue run the universal Batch image on Graviton, but
-  # the tests above only use it on x86.
+  # the tests above only use it on x86. The deploy job reuses the build cache,
+  # so it doesn't have to build the arm64 half under emulation.
   arm_image:
     runs-on: "ubuntu-24.04-arm"
     steps:
       - uses: actions/checkout@v5
 
+      # The default builder can't export a build cache.
+      - name: Set up buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build universal Batch image for arm64
-        run: docker build -t batch_universal_arm . -f batch/universal_batch.dockerfile
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            -t batch_universal_arm \
+            -f batch/universal_batch.dockerfile \
+            --cache-to type=local,dest=arm_cache/universal_batch.dockerfile,mode=max \
+            --load \
+            .
 
       - name: Smoke test
         run: docker run --rm --entrypoint smoke_test.sh batch_universal_arm
+
+      # The layers are already compressed.
+      - name: Upload build cache
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-cache-universal
+          path: arm_cache
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
 
   coverage:
     needs: test
@@ -72,8 +94,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Lets terraform apply build the arm64 half of the multi-arch Batch
-      # images on this x86 runner.
+      - name: Download arm64 build cache
+        uses: actions/download-artifact@v4
+        with:
+          name: arm-cache-universal
+          path: arm_cache
+
+      # Lets terraform apply build arm64 images on this x86 runner, for any
+      # steps that aren't cached.
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
         with:
