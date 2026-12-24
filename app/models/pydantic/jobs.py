@@ -169,7 +169,10 @@ class ResampleJob(PixETLJob):
 
 class GDALCOGJob(Job):
     """Use for creating COG files using GDAL Python docker in on-demand compute
-    queue."""
+    queue.
+
+    That queue's only compute environment is batch_cogify (Graviton).
+    """
 
     job_queue = ON_DEMAND_COMPUTE_JOB_QUEUE
     job_definition = GDAL_PYTHON_JOB_DEFINITION

@@ -212,10 +212,13 @@ module "batch_general_nvme" {
   compute_environment_name = "general_nvme"
 }
 
-# Creating compute environment for cogify jobs
+# Graviton (arm64) compute environment for the on-demand queue: cogify jobs, and
+# the NDJSON export for static vector tile caches. Batch doesn't allow mixing
+# architectures in a queue, so all of its jobs run on arm64.
 # Should always use EC2 instances, since jobs run for so long.
 module "batch_cogify" {
-  source = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.13"
+  source       = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.22"
+  architecture = "arm64"
   ecs_role_policy_arns = [
     aws_iam_policy.query_batch_jobs.arn,
     aws_iam_policy.s3_read_only.arn,
@@ -236,7 +239,8 @@ module "batch_cogify" {
   tags                     = merge(local.tags, {Job = "COGify",}, )
   use_ephemeral_storage    = true
   launch_type              = "EC2"
-  instance_types           = var.data_lake_writer_instance_types
+  instance_types           = var.cogify_instance_types
+  allocation_strategy      = "BEST_FIT_PROGRESSIVE"
   compute_environment_name = "batch_cogify"
 }
 
