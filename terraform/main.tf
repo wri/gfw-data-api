@@ -216,9 +216,12 @@ module "batch_general_nvme" {
 # the NDJSON export for static vector tile caches. Batch doesn't allow mixing
 # architectures in a queue, so all of its jobs run on arm64.
 # Should always use EC2 instances, since jobs run for so long.
+# The AMI is pinned because changing it replaces the compute environment, which
+# terminates running jobs.
 module "batch_cogify" {
-  source       = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.22"
+  source       = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.23"
   architecture = "arm64"
+  ami_id       = var.cogify_ami_id
   ecs_role_policy_arns = [
     aws_iam_policy.query_batch_jobs.arn,
     aws_iam_policy.s3_read_only.arn,
