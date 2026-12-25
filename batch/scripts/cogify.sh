@@ -84,7 +84,7 @@ if [[ "$SRC" == *.geojson ]]; then
   done
 else
   # Copy all TIF files in the folder
-  aws s3 cp --recursive --exclude "*" --include "*.tif" "${SRC}" .
+  aws s3 cp --no-progress --recursive --exclude "*" --include "*.tif" "${SRC}" .
 fi
 
 # GDAL makes overviews in chunks of at least 2 x 2 blocks (plus a margin). If a
@@ -129,7 +129,7 @@ fi
 gdal_translate merged.tif cog.tif -of COG -co COMPRESS=DEFLATE -co PREDICTOR="${COG_PREDICTOR}" -co BLOCKSIZE="${BLOCK_SIZE}" -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS -co OVERVIEWS=FORCE_USE_EXISTING -co SPARSE_OK=TRUE --config GDAL_CACHEMAX "${CACHEMAX_MB}" --config GDAL_NUM_THREADS ALL_CPUS
 
 # upload to data lake
-aws s3 cp cog.tif "${TARGET}"
+aws s3 cp --no-progress cog.tif "${TARGET}"
 
 if [ -n "$EXPORT_TO_GEE" ]; then
   export_to_gee.py --dataset "${DATASET}" --implementation "${IMPLEMENTATION}"
