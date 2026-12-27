@@ -70,7 +70,10 @@ async def test_only_allowlisted_tools():
     tools = {t.name: t for t in await server.build_server(make_spec()).list_tools()}
     expected = {route.tool for route in server.ROUTES.values()} | {"search_datasets"}
     assert set(tools) == expected
+    assert len(server.INSTRUCTIONS) <= 2048
     for tool in tools.values():
+        # Claude Code cuts off tool descriptions and instructions at 2 KB.
+        assert len(tool.description or "") <= 2048, tool.name
         names = tool.parameters.get("properties", {})
         assert "x-api-key" not in names
         assert all(server.LEGAL_PARAMETER.match(name) for name in names)
@@ -169,3 +172,15 @@ async def test_search_datasets():
     data = result.structured_content
     assert data["total_matches"] == 2
     assert [d["dataset"] for d in data["datasets"]] == ["forest_loss"]
+
+
+def test_versions_sort_by_date_or_number():
+    dates = ["v202204.1", "v20260424", "v202204.2", "v202104", "v20221104"]
+    assert sorted(dates, key=server.version_key, reverse=True) == [
+        "v20260424",
+        "v20221104",
+        "v202204.2",
+        "v202204.1",
+        "v202104",
+    ]
+    assert max(["v1.9", "v1.13", "v1.9.1"], key=server.version_key) == "v1.13"

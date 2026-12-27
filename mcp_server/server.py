@@ -45,22 +45,63 @@ Typical workflow:
 2. get_fields to see which columns can be queried. Never guess field names.
 3. query_json or query_csv to run SQL.
 
+Choosing what to query:
+- Statistics for a country, region or protected area: use the pre-calculated
+  tables, which are fast and need no geometry. Names follow
+  <area>__<topic>__<table>, where area is gadm, wdpa_protected_areas or
+  geostore, and topic is tcl (tree cover loss), viirs or modis (fires),
+  burned_areas, glad or integrated_alerts (deforestation alerts). For gadm, the
+  table part starts with iso (country), adm1 or adm2. For example,
+  gadm__tcl__iso_change has yearly loss and gadm__tcl__iso_summary has totals.
+  For these tables do not use version "latest", which is often years behind.
+  Unless the user names a version, use the one with the newest date in its name,
+  which search_datasets lists first, for both get_fields and queries.
+- Any other area, or layers those tables lack: query a raster dataset with a
+  geometry. For a known boundary, get gfw_geostore_id from a vector dataset
+  such as gadm_administrative_boundaries and pass it as geostore_id.
+
+Alert datasets: gfw_integrated_alerts (deforestation; combines GLAD-L, GLAD-S2
+and RADD), umd_glad_dist_alerts (DIST-ALERT, all vegetation disturbance),
+umd_glad_landsat_alerts (GLAD-L), umd_glad_sentinel2_alerts (GLAD-S2) and
+wur_radd_alerts (RADD) are rasters. nasa_viirs_fire_alerts (fires) is a vector
+table with alert__date and confidence__cat ('h', 'n' or 'l').
+
 Metadata tools work without an API key. The query tools need one, which the MCP
 client sends as an `x-api-key` header configured by the user. Never ask the user
 to paste a key into the conversation, and never put one in a tool argument.
 
-The version "latest" is whichever version is marked as latest, not necessarily
-the newest one listed. Report the actual version you used when citing results.
+For other datasets, use version "latest". Always report the actual version used.
 """
 
+# These rules were checked against the live API, which is stricter for rasters
+# than ordinary SQL and often answers an unsupported query with an unclear 500.
 SQL_HELP = """\
-Write a single SELECT and use `data` as the table name. Results are not
-paginated, so aggregate (SUM, COUNT, GROUP BY) or add a LIMIT.
+Write one SELECT from `data`, without subqueries, WITH or JOIN. Results are not
+paginated, so aggregate or add a LIMIT, and name columns instead of SELECT *.
 
-Raster datasets require a geometry, and SUM(area__ha) gives area in hectares,
-for example: SELECT SUM(area__ha) FROM data WHERE umd_tree_cover_loss__year = 2020
-Vector and table datasets can be queried without a geometry. A geometry selects
-intersecting features but does not clip them.
+Tables and vector data: PostgreSQL/PostGIS syntax. A geometry is optional; it
+selects intersecting features without clipping them. Tables with a
+umd_tree_cover_density_2000__threshold column repeat every area once per
+threshold, so always filter on one value (GFW's default is 30) or sums will be
+several times too large.
+
+Raster data: a Polygon or MultiPolygon is required, and the SQL is limited.
+- Only pixels where the queried dataset has data are counted. SUM(area__ha) on
+  umd_tree_cover_loss is the area of loss, not the area of the polygon.
+- Aggregates are SUM, AVG and COUNT only, with no arithmetic or functions around
+  them. ISOWEEK(date_field) works in SELECT and GROUP BY.
+- WHERE takes =, != and comparisons, not IN or BETWEEN. Put parentheses around
+  OR conditions when combining them with AND.
+- ORDER BY takes a plain field, not an aggregate or alias. To rank by area, use
+  SUM(area__ha) without an alias and ORDER BY area__ha.
+- If get_fields shows a values_table for a field, use its meanings as strings.
+- Alert rasters pack date and confidence into a __date_conf field. Ignore it and
+  use the decoded fields <dataset>__date, with quoted dates, and
+  <dataset>__confidence, which is 'nominal' (low), 'high' or, in integrated
+  alerts only, 'highest'. For example: WHERE x__date >= '2025-01-01' AND
+  (x__confidence = 'high' OR x__confidence = 'highest')
+- On alerts, COUNT(*) counts pixels, whose size varies by dataset. Use
+  SUM(area__ha) for area.
 """
 
 
@@ -80,7 +121,12 @@ ROUTES: dict[tuple[str, str], Route] = {
     ("get", "/dataset/{dataset}"): Route(
         "get_dataset", "Get a dataset's full metadata and its list of versions."
     ),
-    ("get", DV): Route("get_version"),
+    ("get", DV): Route(
+        "get_version",
+        "Get details of one dataset version, including whether it is the latest "
+        "and its status. Pass `latest` to find out which version that currently "
+        "is, so you can cite it.",
+    ),
     ("get", f"{DV}/metadata"): Route(
         "get_version_metadata",
         "Get version-specific metadata. Many versions have none and return 404; "
@@ -93,9 +139,24 @@ ROUTES: dict[tuple[str, str], Route] = {
         "field name, and layers from other datasets on the same grid are listed "
         "too and can be used in the same query. Null attributes are omitted.",
     ),
-    ("get", f"{DV}/stats"): Route("get_stats"),
-    ("get", f"{DV}/extent"): Route("get_extent"),
-    ("get", f"{DV}/assets"): Route("get_version_assets"),
+    ("get", f"{DV}/stats"): Route(
+        "get_stats",
+        "Get precomputed statistics for a whole dataset version, such as the "
+        "minimum, maximum and mean of each raster band. For statistics on a "
+        "particular area, use a query tool.",
+    ),
+    ("get", f"{DV}/extent"): Route(
+        "get_extent",
+        "Get the geographic area a dataset version covers, as GeoJSON. Useful for "
+        "checking whether a dataset includes a place before querying it.",
+    ),
+    ("get", f"{DV}/assets"): Route(
+        "get_version_assets",
+        "List the files and tables stored for a dataset version, such as raster "
+        "tile sets, tile caches and database tables, with their URIs. Only needed "
+        "when the user asks about the underlying files or map tiles, not for "
+        "running queries.",
+    ),
     ("get", f"{DV}/features"): Route(
         "get_features_at_point",
         "Get the features of a vector dataset near a latitude/longitude. The "
@@ -120,11 +181,24 @@ ROUTES: dict[tuple[str, str], Route] = {
         "To supply a geometry, pass a geostore_id.",
     ),
     # Changes no datasets, but does start a job and store its results.
-    ("post", f"{DV}/query/batch"): Route("query_batch", read_only_hint=False),
+    ("post", f"{DV}/query/batch"): Route(
+        "query_batch",
+        "Run one read-only SQL query separately on each of many areas, as a "
+        "background job. Raster datasets only; the raster SQL rules in query_json "
+        "apply. Requires an API key.\n\n"
+        "Give exactly one of: feature_collection (inline GeoJSON of Polygons or "
+        "MultiPolygons, under 256 KB), geostore_ids, or uri (a vector file). "
+        "id_field names the feature property that uniquely identifies each "
+        "feature; it is not needed with geostore_ids.\n\n"
+        "Returns a job_id to check with get_job. The whole job has a five-minute "
+        "limit, enough for several thousand features.",
+        read_only_hint=False,
+    ),
     ("get", "/job/{job_id}"): Route(
         "get_job",
         "Check a query_batch job. When data.status is success or "
-        "partial_success, results are at data.download_link. The API can return "
+        "partial_success, results are at data.download_link. Features that failed, "
+        "often because of a bad geometry, are at data.failed_geometries_link. The API can return "
         "a temporary 500 error while a job is running, so wait and retry.",
     ),
     ("get", "/geostore/{geostore_id}"): Route(
@@ -200,6 +274,12 @@ def referenced_schemas(node: Any, schemas: dict[str, Any]) -> dict[str, Any]:
         elif isinstance(value, list):
             stack.extend(value)
     return found
+
+
+def version_key(version: str) -> tuple[str, list[int]]:
+    """Sort key for names such as v20260424, v202204.1 (a year and month) and v1.13."""
+    first, *rest = version.removeprefix("v").split(".")
+    return first.ljust(8, "0"), [int(part) for part in rest]
 
 
 def prune_nulls(value: Any) -> Any:
@@ -305,6 +385,8 @@ def build_server(
     ) -> dict[str, Any]:
         """Search the GFW dataset catalog and return names, titles and versions.
 
+        Versions are listed newest first.
+
         Many datasets have no title or description, so also try words likely to
         be in the dataset name, such as "tree_cover_loss" or "gadm".
         """
@@ -329,7 +411,9 @@ def build_server(
                     "title": meta.get("title"),
                     "subtitle": meta.get("subtitle"),
                     "function": meta.get("function"),
-                    "versions": dataset.get("versions"),
+                    "versions": sorted(
+                        dataset.get("versions") or [], key=version_key, reverse=True
+                    ),
                 }
                 in_name = sum(word in name_text for word in words)
                 matches.append((-in_name, len(dataset["dataset"]), summary))
