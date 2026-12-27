@@ -1,0 +1,16 @@
+[project]
+name = "gfw-data-api-mcp"
+version = "0.1.0"
+description = "Read-only MCP server for the GFW Data API"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["fastmcp>=4.2.11,<5"]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
