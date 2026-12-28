@@ -41,7 +41,7 @@ def run_gdal_subcommand(cmd: List[str], env: Optional[Dict] = None) -> Tuple[str
     if env:
         gdal_env.update(**env)
 
-    print(f"RUN subcommand {cmd}, using env {gdal_env}")
+    print(f"RUN subcommand {cmd}, env overrides: {sorted(env or {})}")
     p = subprocess.Popen(
         cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=gdal_env
     )
