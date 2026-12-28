@@ -37,8 +37,8 @@ LEGAL_PARAMETER = re.compile(r"^[a-zA-Z0-9_.-]{1,64}$")
 API_KEY_SCHEMES = {"APIKeyOriginHeader", "APIKeyOriginQuery"}
 
 INSTRUCTIONS = """\
-Read-only access to the Global Forest Watch (GFW) Data API: forest change,
-fires, land cover, biodiversity and related geospatial datasets.
+Read-only access to the Global Forest Watch (GFW) Data API: datasets on forest
+change, fires, land cover and biodiversity.
 
 Typical workflow:
 1. search_datasets to find a dataset name.
@@ -47,7 +47,7 @@ Typical workflow:
 
 Choosing what to query:
 - Statistics for a country, region or protected area: use the pre-calculated
-  tables, which are fast and need no geometry. Names follow
+  tables, which need no geometry. Names follow
   <area>__<topic>__<table>, where area is gadm, wdpa_protected_areas or
   geostore, and topic is tcl (tree cover loss), viirs or modis (fires),
   burned_areas, glad or integrated_alerts (deforestation alerts). For gadm, the
@@ -56,6 +56,9 @@ Choosing what to query:
   For these tables do not use version "latest", which is often years behind.
   Unless the user names a version, use the one with the newest date in its name,
   which search_datasets lists first, for both get_fields and queries.
+  Look up area codes by name: in gadm_administrative_boundaries, gid_2
+  'MDG.3.4_1' means iso 'MDG', adm1 3, adm2 4. In wdpa_protected_areas, site_id
+  is the tables' wdpa_protected_area__id (a string there).
 - Any other area, or layers those tables lack: query a raster dataset with a
   geometry. For a known boundary, get gfw_geostore_id from a vector dataset
   such as gadm_administrative_boundaries and pass it as geostore_id.
@@ -66,9 +69,8 @@ umd_glad_landsat_alerts (GLAD-L), umd_glad_sentinel2_alerts (GLAD-S2) and
 wur_radd_alerts (RADD) are rasters. nasa_viirs_fire_alerts (fires) is a vector
 table with alert__date and confidence__cat ('h', 'n' or 'l').
 
-Metadata tools work without an API key. The query tools need one, which the MCP
-client sends as an `x-api-key` header configured by the user. Never ask the user
-to paste a key into the conversation, and never put one in a tool argument.
+Query tools need an API key, which the MCP client sends as a header. Never ask
+the user to paste one here.
 
 For other datasets, use version "latest". Always report the actual version used.
 """
@@ -77,13 +79,16 @@ For other datasets, use version "latest". Always report the actual version used.
 # than ordinary SQL and often answers an unsupported query with an unclear 500.
 SQL_HELP = """\
 Write one SELECT from `data`, without subqueries, WITH or JOIN. Results are not
-paginated, so aggregate or add a LIMIT, and name columns instead of SELECT *.
+paginated, so aggregate or add a LIMIT, and name columns, not SELECT *.
 
 Tables and vector data: PostgreSQL/PostGIS syntax. A geometry is optional; it
-selects intersecting features without clipping them. Tables with a
-umd_tree_cover_density_2000__threshold column repeat every area once per
-threshold, so always filter on one value (GFW's default is 30) or sums will be
-several times too large.
+selects intersecting features without clipping them.
+Pre-calculated tables have a row for each combination of other layers (such as
+primary forest or protected area type), so always SUM.
+The umd_tree_cover_density_2000__threshold column differs by topic. In tcl
+tables, areas repeat for each threshold: filter on one value (default 30). In
+viirs, modis and burned_areas tables, each row is in one class only: do not
+filter for a total, or use >= 30 for fires in forest.
 
 Raster data: a Polygon or MultiPolygon is required, and the SQL is limited.
 - Only pixels where the queried dataset has data are counted. SUM(area__ha) on
