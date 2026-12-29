@@ -121,10 +121,10 @@ PIXETL_CORES = config("PIXETL_CORES", cast=int, default=48)
 PIXETL_MAX_MEM = config("PIXETL_MAX_MEM", cast=int, default=380000)
 # Size of PixETLJob (MAX_CORES and MAX_MEM size resample, gdal2tiles and
 # tile-cache jobs). It must fit a general_nvme instance type; the defaults
-# fit an m8gd.12xlarge. Terraform sets both.
+# fit an m8gd.24xlarge. Terraform sets both.
 # (PIXETL_CORES and PIXETL_MAX_MEM size GDALDEMJob.)
-PIXETL_JOB_MEMORY = config("PIXETL_JOB_MEMORY", cast=int, default=180000)
-PIXETL_JOB_VCPUS = config("PIXETL_JOB_VCPUS", cast=int, default=48)
+PIXETL_JOB_MEMORY = config("PIXETL_JOB_MEMORY", cast=int, default=350000)
+PIXETL_JOB_VCPUS = config("PIXETL_JOB_VCPUS", cast=int, default=96)
 PIXETL_DEFAULT_RESAMPLING = config(
     "DEFAULT_RESAMPLING", cast=str, default=ResamplingMethod.nearest.value
 )

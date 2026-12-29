@@ -205,13 +205,13 @@ variable "cogify_instance_types" {
 variable "pixetl_job_memory" {
   type        = number
   description = "Memory (MiB) requested by pixETL jobs (PIXETL_JOB_MEMORY). With pixetl_job_vcpus it picks the general_nvme instance size: 180000 with 48 vCPUs fits an m8gd.12xlarge, 350000 with 96 an m8gd.24xlarge. It must fit the ECS-registered memory of a general_nvme instance type, or pixETL jobs wait in RUNNABLE."
-  default     = 180000
+  default     = 350000
 }
 
 variable "pixetl_job_vcpus" {
   type        = number
   description = "vCPUs requested by pixETL jobs (PIXETL_JOB_VCPUS); see pixetl_job_memory. On Graviton pixETL starts one worker per vCPU."
-  default     = 48
+  default     = 96
 }
 
 variable "api_gateway_usage_plans" {
