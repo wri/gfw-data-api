@@ -74,7 +74,7 @@ def test_pixetl_job_leaves_worker_count_to_pixetl():
 def test_scaled_pixetl_job_allocation_follows_vcpus():
     from app.tasks.raster_tile_cache_assets.utils import scale_batch_job
 
-    job = scale_batch_job(_pixetl_job(vcpus=96), zoom_level=6)  # 2 ** (6 - 4) vCPUs
+    job = scale_batch_job(_pixetl_job(vcpus=96), 6, top_zoom=6)  # 2 ** (6 - 4) vCPUs
     env = _env(job)
     assert job.vcpus == 4
     assert env["ALLOCATED_VCPUS"] == "4"
@@ -85,7 +85,7 @@ def test_scaled_pixetl_job_scales_explicit_worker_count():
     from app.tasks.raster_tile_cache_assets.utils import scale_batch_job
 
     job = _pixetl_job(vcpus=96, num_processes=48, process_workers=48)
-    job = scale_batch_job(job, zoom_level=7)  # 8 vCPUs
+    job = scale_batch_job(job, 7, top_zoom=7)  # 8 vCPUs
     assert job.process_workers == 4
     assert _env(job)["PROCESS_WORKERS"] == "4"
 
@@ -128,7 +128,7 @@ def test_scaled_jobs_keep_their_own_memory_per_vcpu():
     from app.models.pydantic.jobs import ResampleJob
     from app.tasks.raster_tile_cache_assets.utils import scale_batch_job
 
-    pixetl = scale_batch_job(_pixetl_job(vcpus=96, memory=96 * 3500), zoom_level=6)
+    pixetl = scale_batch_job(_pixetl_job(vcpus=96, memory=96 * 3500), 6, top_zoom=6)
     assert (pixetl.vcpus, pixetl.memory) == (4, 4 * 3500)
 
     resample = ResampleJob(
@@ -140,5 +140,36 @@ def test_scaled_jobs_keep_their_own_memory_per_vcpu():
         vcpus=96,
         memory=96 * 7900,
     )
-    resample = scale_batch_job(resample, zoom_level=6)
+    resample = scale_batch_job(resample, 6, top_zoom=6)
     assert (resample.vcpus, resample.memory) == (4, 4 * 7900)
+
+
+def test_jobs_shrink_at_their_own_rate_below_the_top_zoom():
+    from app.models.pydantic.jobs import GDAL2TilesJob, PixETLJob, ResampleJob
+    from app.tasks.raster_tile_cache_assets.utils import scale_batch_job
+
+    def sizes(job_class, top_zoom, zoom_levels):
+        jobs = (
+            job_class(
+                dataset="test",
+                job_name="test",
+                command=["test.sh"],
+                environment=[],
+                callback=callback_constructor(uuid4()),
+                vcpus=96,
+                memory=96 * 3500,
+            )
+            for _ in zoom_levels
+        )
+        return [
+            scale_batch_job(job, zoom_level, top_zoom).vcpus
+            for job, zoom_level in zip(jobs, zoom_levels)
+        ]
+
+    levels = (14, 13, 12, 11, 10, 9, 8, 7, 6, 4, 0)
+    for job_class in (PixETLJob, ResampleJob):
+        assert sizes(job_class, 14, levels) == [96, 64, 43, 29, 19, 13, 9, 6, 4, 1, 1]
+    # Datasets with a lower top zoom level still get the full size there
+    assert sizes(ResampleJob, 12, (12, 11)) == [96, 64]
+    # Only the limit for low zoom levels applies to other jobs
+    assert sizes(GDAL2TilesJob, 9, (9, 8, 4)) == [32, 16, 1]

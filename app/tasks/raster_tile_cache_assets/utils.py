@@ -73,6 +73,7 @@ async def reproject_to_web_mercator(
         version,
         creation_options,
         job_name,
+        max_zoom,
         parents,
         use_resampler=use_resampler,
     )
@@ -83,6 +84,7 @@ async def create_wm_tile_set_job(
     version: str,
     creation_options: RasterTileSetSourceCreationOptions,
     job_name: str,
+    max_zoom: int,
     parents: Optional[List[Job]] = None,
     use_resampler: bool = False,
 ) -> Tuple[Job, str]:
@@ -130,7 +132,7 @@ async def create_wm_tile_set_job(
         )
 
     zoom_level = int(creation_options.grid.strip("zoom_"))
-    job = scale_batch_job(job, zoom_level)
+    job = scale_batch_job(job, zoom_level, max_zoom)
 
     return job, asset_uri
 
@@ -144,6 +146,7 @@ async def create_tile_cache(
     callback: Callback,
     parents: List[Job],
     bit_depth: int,
+    max_static_zoom: int,
 ):
     """Create batch job to generate raster tile cache for given zoom level."""
 
@@ -187,7 +190,7 @@ async def create_tile_cache(
         parents=[parent.job_name for parent in parents],
     )
 
-    tile_cache_job = scale_batch_job(tile_cache_job, zoom_level)
+    tile_cache_job = scale_batch_job(tile_cache_job, zoom_level, max_static_zoom)
 
     return tile_cache_job
 
@@ -284,9 +287,14 @@ def convert_float_to_int(
     return source_asset_co, calc_str
 
 
-def scale_batch_job(job: Job, zoom_level: int):
-    """Use up to maximum resources for higher and scale down for lower zoom
-    levels."""
+def scale_batch_job(job: Job, zoom_level: int, top_zoom: int):
+    """Scale down a job for lower zoom levels.
+
+    The highest zoom level that this kind of job runs at (top_zoom) gets the
+    job's full size, and each level below gets job.zoom_shrink times less.
+    Low levels have too little data to use more than 2 ** (zoom_level - 4)
+    vCPUs, whatever top_zoom is.
+    """
     if job.num_processes is None:
         job.num_processes = job.vcpus
 
@@ -295,7 +303,10 @@ def scale_batch_job(job: Job, zoom_level: int):
     # Memory scales with vCPUs at the job type's own memory per vCPU.
     memory_per_vcpu = job.memory / job.vcpus
 
-    job.vcpus = min(job.vcpus, math.ceil(2 ** (zoom_level - 4)))
+    job.vcpus = min(
+        math.ceil(job.vcpus / job.zoom_shrink ** (top_zoom - zoom_level)),
+        math.ceil(2 ** (zoom_level - 4)),
+    )
     job.memory = int(memory_per_vcpu * job.vcpus)
     job.num_processes = max(1, int(job.vcpus / cpu_proc_ratio))
     # An explicit pixETL worker count scales too; otherwise pixETL derives

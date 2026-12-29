@@ -2,9 +2,9 @@ from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 import numpy as np
+from asyncpg import DataError
 from fastapi import HTTPException
 from fastapi.logger import logger
-from asyncpg import DataError
 
 from app.crud.assets import get_asset
 from app.models.enum.assets import AssetType
@@ -192,6 +192,7 @@ async def raster_tile_cache_asset(
                 callback_constructor(asset_id),
                 [*symbology_jobs, source_reprojection_job],
                 bit_depth,
+                max_static_zoom,
             )
             job_list.append(tile_cache_job)
 

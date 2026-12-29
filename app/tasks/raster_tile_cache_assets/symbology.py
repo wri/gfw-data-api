@@ -90,9 +90,8 @@ def date_conf_merge_calc() -> str:
 
 
 def integrated_alerts_merge_calc() -> str:
-    """Create the calc string needed to encode/merge the 8-bit integrated alerts
-    :return:
-    """
+    """Create the calc string needed to encode/merge the 8-bit integrated
+    alerts :return:"""
     # The RGB channels are identical in encoding to the date-conf encoding
     # used for GLADL, GLADS2, and RADD
 
@@ -180,6 +179,7 @@ async def colormap_symbology(
         colormap_asset_pixel_meaning,
         source_asset_co,
         zoom_level,
+        max_zoom,
         jobs_dict,
     )
 
@@ -220,6 +220,7 @@ async def colormap_symbology(
             tile_uri_to_tiles_geojson(colormapped_asset_uri),
             tile_uri_to_tiles_geojson(intensity_uri),
             zoom_level,
+            max_zoom,
             [*colormap_jobs, *intensity_jobs, source_job],
         )
     else:
@@ -287,6 +288,7 @@ async def date_conf_intensity_symbology(
         tile_uri_to_tiles_geojson(wm_date_conf_uri),
         tile_uri_to_tiles_geojson(intensity_uri),
         zoom_level,
+        max_zoom,
         [*intensity_jobs, source_job],
         merge_calc_string,
         3,
@@ -369,6 +371,7 @@ async def date_conf_intensity_multi_8_symbology(
         tile_uri_to_tiles_geojson(wm_date_conf_uri),
         tile_uri_to_tiles_geojson(intensity_uri),
         zoom_level,
+        max_zoom,
         [*intensity_jobs, source_job],
         merge_calc_string,
     )
@@ -452,6 +455,7 @@ async def value_intensity_symbology(
         tile_uri_to_tiles_geojson(wm_source_uri),
         tile_uri_to_tiles_geojson(intensity_uri),
         zoom_level,
+        max_zoom,
         [*intensity_jobs, source_job],
         merge_calc_string,
         4,
@@ -465,6 +469,7 @@ async def _create_colormapped_asset(
     pixel_meaning: str,
     source_asset_co: RasterTileSetSourceCreationOptions,
     zoom_level: int,
+    max_zoom: int,
     jobs_dict: Dict,
 ) -> Tuple[List[Job], str]:
     wm_source_co = source_asset_co.copy(
@@ -527,7 +532,7 @@ async def _create_colormapped_asset(
         callback_constructor(colormap_asset_record.asset_id),
         parents=parents,
     )
-    gdaldem_job = scale_batch_job(gdaldem_job, zoom_level)
+    gdaldem_job = scale_batch_job(gdaldem_job, zoom_level, max_zoom)
 
     return [gdaldem_job], colormap_asset_uri
 
@@ -590,6 +595,7 @@ async def _merge_assets(
     asset1_uri: str,
     asset2_uri: str,
     zoom_level: int,
+    max_zoom: int,
     parents: List[Job],
     calc_str: str = "np.ma.array([A, B, C, D])",
     band_count: int = 4,
@@ -649,7 +655,7 @@ async def _merge_assets(
         parents=parents,
     )
 
-    pixetl_job = scale_batch_job(pixetl_job, zoom_level)
+    pixetl_job = scale_batch_job(pixetl_job, zoom_level, max_zoom)
 
     return (
         [pixetl_job],

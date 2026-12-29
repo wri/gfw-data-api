@@ -37,6 +37,9 @@ class Job(StrictBaseModel):
     # Worker count for pixETL (PROCESS_WORKERS). Leave unset to let pixETL
     # choose one worker per physical core of the job's vCPU allocation.
     process_workers: Optional[int] = None
+    # How many times fewer vCPUs a tile cache job gets per zoom level below the
+    # top one. See scale_batch_job.
+    zoom_shrink: float = 1.0
     parents: Optional[List[str]] = None
     # somehow mypy doesn't like the type when declared here?
     callback: Any  # Callable[[UUID, ChangeLog], Coroutine[Any, Any, Awaitable[None]]]
@@ -150,6 +153,7 @@ class PixETLJob(Job):
     vcpus = PIXETL_JOB_VCPUS
     memory = PIXETL_JOB_MEMORY
     num_processes = max(int(PIXETL_JOB_VCPUS * 2 / 3), 1)
+    zoom_shrink = 1.5
     attempts = 10
     attempt_duration_seconds = int(DEFAULT_JOB_DURATION * 1.5)
 
@@ -165,6 +169,7 @@ class ResampleJob(PixETLJob):
     vcpus = MAX_CORES
     memory = MAX_MEM
     num_processes = max(int(MAX_CORES * 2 / 3), 1)
+    zoom_shrink = 1.5
 
 
 class GDALCOGJob(Job):
