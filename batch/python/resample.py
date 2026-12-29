@@ -37,9 +37,10 @@ from typer import Option, run
 
 # Use at least 1 process
 # Try to get NUM_PROCESSES, if that fails get # CPUs divided by 1.5
+# Each runs one mostly single-threaded GDAL command at a time, which can take
+# 7.5 GB when warping (much less when only scaling)
 NUM_PROCESSES = max(
-    1,
-    int(os.environ.get("NUM_PROCESSES", multiprocessing.cpu_count() // 1.5)) // 2,
+    1, int(os.environ.get("NUM_PROCESSES", multiprocessing.cpu_count() // 1.5))
 )
 
 MEM_PER_PROC = (psutil.virtual_memory()[1] // 1000000) // NUM_PROCESSES
