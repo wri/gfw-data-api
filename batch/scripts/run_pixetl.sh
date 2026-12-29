@@ -20,6 +20,12 @@ popd
 
 echo "Build Raster Tile Set and upload to S3"
 
+# Log CPU, memory, disk and network use every MONITOR_INTERVAL_SECONDS (0
+# disables), as "[monitor]" lines in the container log. See
+# _monitor_resources.sh for what they mean.
+. _monitor_helpers.sh
+start_monitor
+
 # Build an array of arguments to pass to pixetl
 ARG_ARRAY=("--dataset" "${DATASET}" "--version" "${VERSION}")
 
