@@ -38,6 +38,8 @@ SAMPLE = re.compile(
 )
 TOOL = re.compile(r"(gdal\w+):(\d+)")  # e.g. tools=gdal_translate:1,gdaladdo:26
 SWAP = re.compile(r"swap: used=([\d.]+)G")  # missing if the machine has none
+# The job's own share of that, which not every kernel keeps track of
+JOB_SWAP = re.compile(r"swap: used=.* container=([\d.]+)G")
 
 
 def parse_samples(path):
@@ -52,6 +54,8 @@ def parse_samples(path):
         sample["tools"] = {name: int(n) for name, n in TOOL.findall(message)}
         swap = SWAP.search(message)
         sample["swap"] = float(swap[1]) if swap else 0
+        job_swap = JOB_SWAP.search(message)
+        sample["job_swap"] = float(job_swap[1]) if job_swap else None
         samples.append(sample)
     return samples
 
