@@ -10,7 +10,7 @@
 # script exits (see unify_projection.sh). Needs only bash, awk and df, and
 # reads /proc and the cgroup files (cgroup v1 or v2).
 #
-# One line is logged per sample, e.g.:
+# One line is logged per sample (every 5 s for the first minute), e.g.:
 #
 #   [monitor] t=00:05:30 cpu=41.2/96 (43%) iowait=1% | mem: rss=85.1G cache=210.4G
 #   used=295.5G limit=744.7G peak_used=412.0G | gdal: n=33 rss_sum=70.0G
@@ -187,7 +187,10 @@ trap on_exit TERM INT
 log "started: interval=${INTERVAL}s vcpus=${NCPU} cgroup=v${CG_VERSION:-unknown}"
 
 while true; do
-  sleep "${INTERVAL}" &
+  # Sample more often in the first minute, so short jobs are covered too
+  delay=${INTERVAL}
+  (( $(date +%s) - START_S < 60 && delay > 5 )) && delay=5
+  sleep "${delay}" &
   SLEEP_PID=$!
   wait "${SLEEP_PID}"
   SLEEP_PID=""
