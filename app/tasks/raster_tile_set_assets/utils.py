@@ -8,11 +8,12 @@ from app.models.enum.assets import AssetType
 from app.models.enum.pixetl import ResamplingMethod
 from app.models.pydantic.creation_options import PixETLCreationOptions
 from app.models.pydantic.jobs import (
-    GDAL2TilesJob,
+    CopySoloTilesJob,
     GDALDEMJob,
     Job,
     PixETLJob,
     ResampleJob,
+    UnifyProjectionJob,
 )
 from app.settings.globals import (
     AWS_GCS_KEY_SECRET_ARN,
@@ -232,7 +233,7 @@ async def create_unify_projection_job(
     target_crs: str,
     job_name: str,
     callback: Callback,
-) -> GDAL2TilesJob:
+) -> UnifyProjectionJob:
     """Creates a Batch job that takes all files indicated in old_source_uris
     and re-projects each to a common CRS, then places them in a mirror of the
     original directory structure under the target_prefix, divided by source
@@ -254,7 +255,7 @@ async def create_unify_projection_job(
 
     command.extend(["--target", target_prefix])
 
-    return GDAL2TilesJob(
+    return UnifyProjectionJob(
         dataset=dataset,
         job_name=job_name,
         command=command,
@@ -270,7 +271,7 @@ async def create_copy_solo_tiles_job(
     job_name: str,
     callback: Callback,
     parents: Optional[List[Job]] = None,
-) -> GDAL2TilesJob:
+) -> CopySoloTilesJob:
     command = [
         "copy_solo_tiles.sh",
         "--source",
@@ -279,7 +280,7 @@ async def create_copy_solo_tiles_job(
         target_uri,
     ]
 
-    return GDAL2TilesJob(
+    return CopySoloTilesJob(
         dataset=dataset,
         job_name=job_name,
         command=command,

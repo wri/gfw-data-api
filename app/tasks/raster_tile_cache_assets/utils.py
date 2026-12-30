@@ -10,7 +10,7 @@ from app.models.enum.assets import AssetType
 from app.models.enum.pixetl import DataType
 from app.models.pydantic.assets import AssetCreateIn
 from app.models.pydantic.creation_options import RasterTileSetSourceCreationOptions
-from app.models.pydantic.jobs import GDAL2TilesJob, Job
+from app.models.pydantic.jobs import Job, RasterTileCacheJob
 from app.models.pydantic.statistics import RasterStats
 from app.settings.globals import DEFAULT_JOB_DURATION, TILE_CACHE_BUCKET
 from app.tasks import Callback, callback_constructor
@@ -181,7 +181,7 @@ async def create_tile_cache(
 
     cmd += [asset_prefix]
 
-    tile_cache_job = GDAL2TilesJob(
+    tile_cache_job = RasterTileCacheJob(
         dataset=dataset,
         job_name=f"generate_tile_cache_zoom_{zoom_level}",
         command=cmd,

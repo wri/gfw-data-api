@@ -11,7 +11,7 @@ from app.application import ContextEngine
 from app.crud import tasks
 from app.crud.assets import update_asset
 from app.models.enum.creation_options import ColorMapType
-from app.models.pydantic.jobs import GDAL2TilesJob, GDALDEMJob, PixETLJob
+from app.models.pydantic.jobs import GDALDEMJob, PixETLJob, RasterTileCacheJob
 from app.settings.globals import TILE_CACHE_BUCKET
 from app.tasks.utils import sanitize_batch_job_name
 from app.utils.aws import get_s3_client
@@ -933,7 +933,7 @@ async def test_asset_float(async_client, batch_client, httpd):
                 job_obj.parents,
             )
             pixetl_jobs[job_obj.job_name] = job
-        elif isinstance(job_obj, GDAL2TilesJob):
+        elif isinstance(job_obj, RasterTileCacheJob):
             gdal2tiles_jobs[job_obj.job_name] = job_obj.parents
         elif isinstance(job_obj, GDALDEMJob):
             cmd = job_obj.command
@@ -959,13 +959,15 @@ async def test_asset_float(async_client, batch_client, httpd):
             "uint16",
             0,
             None,
-            [
-                sanitize_batch_job_name(
-                    f"{dataset}_{version}_{pixel_meaning}_gradient_{i + 1}"
-                )
-            ]
-            if i < max_zoom_levels
-            else None,
+            (
+                [
+                    sanitize_batch_job_name(
+                        f"{dataset}_{version}_{pixel_meaning}_gradient_{i + 1}"
+                    )
+                ]
+                if i < max_zoom_levels
+                else None
+            ),
         )
         for i in range(0, max_zoom_levels + 1)
     }

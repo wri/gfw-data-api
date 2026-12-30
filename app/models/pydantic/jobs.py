@@ -200,8 +200,35 @@ class GDALDEMJob(Job):
     attempt_duration_seconds = int(DEFAULT_JOB_DURATION * 1.5)
 
 
-class GDAL2TilesJob(Job):
-    """Use for generating a raster tile cache from web-mercator tiles."""
+class RasterTileCacheJob(Job):
+    """Use for generating a raster tile cache (raster_tile_cache.sh) from web-
+    mercator tiles."""
+
+    job_queue = DATA_LAKE_JOB_QUEUE
+    job_definition = GDAL_PYTHON_JOB_DEFINITION
+    vcpus = MAX_CORES
+    memory = MAX_MEM
+    num_processes = max(int(MAX_CORES / 2), 1)
+    attempts = 10
+    attempt_duration_seconds = int(DEFAULT_JOB_DURATION * 1.5)
+
+
+class UnifyProjectionJob(Job):
+    """Use for reprojecting source files to a common CRS
+    (unify_projection.sh)."""
+
+    job_queue = DATA_LAKE_JOB_QUEUE
+    job_definition = GDAL_PYTHON_JOB_DEFINITION
+    vcpus = MAX_CORES
+    memory = MAX_MEM
+    num_processes = max(int(MAX_CORES / 2), 1)
+    attempts = 10
+    attempt_duration_seconds = int(DEFAULT_JOB_DURATION * 1.5)
+
+
+class CopySoloTilesJob(Job):
+    """Use for copying tiles that are missing from another raster tile set
+    (copy_solo_tiles.sh)."""
 
     job_queue = DATA_LAKE_JOB_QUEUE
     job_definition = GDAL_PYTHON_JOB_DEFINITION

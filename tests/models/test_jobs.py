@@ -111,16 +111,25 @@ def test_resample_job_keeps_max_size_while_pixetl_jobs_use_their_own():
 
 def test_only_pixetl_jobs_use_the_pixetl_queue():
     from app.models.pydantic.jobs import (
-        GDAL2TilesJob,
+        CopySoloTilesJob,
         GDALDEMJob,
         PixETLJob,
+        RasterTileCacheJob,
         ResampleJob,
         TileCacheJob,
+        UnifyProjectionJob,
     )
     from app.settings.globals import DATA_LAKE_JOB_QUEUE, PIXETL_JOB_QUEUE
 
     assert PixETLJob.__fields__["job_queue"].default == PIXETL_JOB_QUEUE
-    for job_class in (ResampleJob, GDALDEMJob, GDAL2TilesJob, TileCacheJob):
+    for job_class in (
+        ResampleJob,
+        GDALDEMJob,
+        RasterTileCacheJob,
+        UnifyProjectionJob,
+        CopySoloTilesJob,
+        TileCacheJob,
+    ):
         assert job_class.__fields__["job_queue"].default == DATA_LAKE_JOB_QUEUE
 
 
@@ -145,7 +154,7 @@ def test_scaled_jobs_keep_their_own_memory_per_vcpu():
 
 
 def test_jobs_shrink_at_their_own_rate_below_the_top_zoom():
-    from app.models.pydantic.jobs import GDAL2TilesJob, PixETLJob, ResampleJob
+    from app.models.pydantic.jobs import PixETLJob, RasterTileCacheJob, ResampleJob
     from app.tasks.raster_tile_cache_assets.utils import scale_batch_job
 
     def sizes(job_class, top_zoom, zoom_levels):
@@ -172,4 +181,4 @@ def test_jobs_shrink_at_their_own_rate_below_the_top_zoom():
     # Datasets with a lower top zoom level still get the full size there
     assert sizes(ResampleJob, 12, (12, 11)) == [96, 64]
     # Only the limit for low zoom levels applies to other jobs
-    assert sizes(GDAL2TilesJob, 9, (9, 8, 4)) == [32, 16, 1]
+    assert sizes(RasterTileCacheJob, 9, (9, 8, 4)) == [32, 16, 1]
