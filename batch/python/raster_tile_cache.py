@@ -100,7 +100,8 @@ def create_tiles(args: Tuple[Tuple[str, str], str, str, str, str, int, bool, int
             tiles_dir,
             dataset,
             version,
-            cores=sub_processes,
+            # Each one mostly waits for S3, so use more than there are cores
+            cores=sub_processes * 3,
             bucket=target_bucket,
             implementation=implementation,
         )
