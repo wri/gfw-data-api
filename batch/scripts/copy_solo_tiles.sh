@@ -27,12 +27,13 @@ tpath="${TARGET#s3://}"
 IFS='/' read -r -a scomponents <<< "$spath"
 IFS='/' read -r -a tcomponents <<< "$tpath"
 
-# The uris should end in either geotiff/tiles.geojson or geotiff/{tile_id}.tif
-if [[ ${#scomponents[@]} -ne 10 || ${scomponents[8]} -ne "geotiff" ]]; then
+# The uris should end in {geotiff,gdal-geotiff}/{tiles.geojson,{tile_id}.tif}. Either
+# way, both folders are copied.
+if [[ ${#scomponents[@]} -ne 10 || ! ${scomponents[8]} =~ ^(gdal-)?geotiff$ ]]; then
     echo "Error: bad format for source $SRC"
     exit 1
 fi
-if [[ ${#tcomponents[@]} -ne 10 || ${tcomponents[8]} -ne "geotiff" ]]; then
+if [[ ${#tcomponents[@]} -ne 10 || ! ${tcomponents[8]} =~ ^(gdal-)?geotiff$ ]]; then
     echo "Error: bad format for target $TARGET"
     exit 1
 fi
