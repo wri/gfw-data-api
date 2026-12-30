@@ -54,13 +54,13 @@ ttiles=$(aws s3 ls $target/geotiff/ | grep '.*.tif$' | cut -c32-)
 uniqSource=$(comm -13 <(echo "$ttiles" | tr ' ' '\n') <(echo "$stiles" | tr ' ' '\n'))
 uniqTarget=$(comm -23 <(echo "$ttiles" | tr ' ' '\n') <(echo "$stiles" | tr ' ' '\n'))
 
-if [ ! -z "$uniqTarget" ]; then 
+if [ ! -z "$uniqTarget" ]; then
    echo "There are tiles in the target that are not in the source, so failing:"
    echo $uniqTarget
    exit 1
 fi
 
-if [ -z "$uniqSource" ]; then 
+if [ -z "$uniqSource" ]; then
    echo "There are no unique tiles in source to copy"
    exit 1
 fi
@@ -69,12 +69,10 @@ l=($uniqSource)
 len=${#l[@]}
 echo Copying $len tiles
 
-j=1
-for f in $uniqSource; do
-  echo "Copying $j/$len tile"
-  ((j++))
-  aws s3 cp $source/geotiff/$f $target/geotiff/$f
-  aws s3 cp $source/gdal-geotiff/$f $target/gdal-geotiff/$f
+# S3 does the copying itself, so this can use many more processes than vCPUs.
+# xargs fails if any of the copies does.
+for dir in geotiff gdal-geotiff; do
+  echo "$uniqSource" | xargs -P "${NUM_PROCESSES:-16}" -I {} aws s3 cp --no-progress "$source/$dir/{}" "$target/$dir/{}"
 done
 
 echo Copying extent.geojson
