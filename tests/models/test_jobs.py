@@ -109,7 +109,7 @@ def test_resample_job_keeps_max_size_while_pixetl_jobs_use_their_own():
     )
 
 
-def test_only_pixetl_jobs_use_the_pixetl_queue():
+def test_raster_jobs_use_the_queue_for_their_hardware():
     from app.models.pydantic.jobs import (
         CopySoloTilesJob,
         GDALDEMJob,
@@ -119,13 +119,17 @@ def test_only_pixetl_jobs_use_the_pixetl_queue():
         TileCacheJob,
         UnifyProjectionJob,
     )
-    from app.settings.globals import DATA_LAKE_JOB_QUEUE, PIXETL_JOB_QUEUE
+    from app.settings.globals import (
+        DATA_LAKE_JOB_QUEUE,
+        PIXETL_JOB_QUEUE,
+        TILE_CACHE_JOB_QUEUE,
+    )
 
     assert PixETLJob.__fields__["job_queue"].default == PIXETL_JOB_QUEUE
+    assert RasterTileCacheJob.__fields__["job_queue"].default == TILE_CACHE_JOB_QUEUE
     for job_class in (
         ResampleJob,
         GDALDEMJob,
-        RasterTileCacheJob,
         UnifyProjectionJob,
         CopySoloTilesJob,
         TileCacheJob,

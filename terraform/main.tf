@@ -56,8 +56,8 @@ module "batch_pixetl_image" {
 }
 
 # Docker image for all Batch jobs except those requiring PixETL, built for amd64
-# and arm64 under one tag, like batch_pixetl_image: jobs on the on-demand queue
-# run it on Graviton (batch_cogify), all others on x86.
+# and arm64 under one tag, like batch_pixetl_image: jobs on the on-demand and
+# tile_cache queues run it on Graviton, all others on x86.
 module "batch_universal_image" {
   source          = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/container_registry?ref=v0.4.2.21"
   image_name      = substr(lower("${local.project}-universal${local.name_suffix}"), 0, 64)
@@ -149,7 +149,7 @@ module "batch_aurora_writer" {
 }
 
 
-# Create compute environment for data lake writing, pixetl, and tile cache jobs
+# Create compute environment for data lake writing, resampling, and vector tile cache jobs
 # Currently does EC2 instances, not spot instances.
 module "batch_data_lake_writer" {
   source = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.13"
@@ -178,9 +178,11 @@ module "batch_data_lake_writer" {
   compute_environment_name = "data_lake_writer"
 }
 
-# Graviton (arm64) m-family instances with local NVMe: the pixetl queue's only
-# compute environment. pixETL jobs must fit one of its instance types
-# (pixetl_job_vcpus, pixetl_job_memory) or they wait in RUNNABLE.
+# Graviton (arm64) m-family instances with local NVMe: the only compute
+# environment of the pixetl and tile_cache (raster tile caches) queues. Their
+# jobs must fit one of its instance types (pixETL jobs: pixetl_job_vcpus and
+# pixetl_job_memory; raster tile caches: RasterTileCacheJob) or they wait in
+# RUNNABLE.
 # BEST_FIT_PROGRESSIVE falls back to other sizes and types when the cheapest
 # one that fits is unavailable.
 module "batch_general_nvme" {
@@ -253,7 +255,7 @@ module "batch_job_queues" {
   aurora_compute_environment_arn     = module.batch_aurora_writer.arn
   data_lake_compute_environment_arn  = module.batch_data_lake_writer.arn
   pixetl_compute_environment_arn     = module.batch_general_nvme.arn
-  tile_cache_compute_environment_arn = module.batch_data_lake_writer.arn
+  tile_cache_compute_environment_arn = module.batch_general_nvme.arn
   cogify_compute_environment_arn     = module.batch_cogify.arn
   environment                        = var.environment
   name_suffix                        = local.name_suffix

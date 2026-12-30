@@ -18,6 +18,7 @@ from ...settings.globals import (
     PIXETL_MAX_MEM,
     POSTGRESQL_CLIENT_JOB_DEFINITION,
     TILE_CACHE_JOB_DEFINITION,
+    TILE_CACHE_JOB_QUEUE,
 )
 from .base import StrictBaseModel
 
@@ -202,13 +203,19 @@ class GDALDEMJob(Job):
 
 class RasterTileCacheJob(Job):
     """Use for generating a raster tile cache (raster_tile_cache.sh) from web-
-    mercator tiles."""
+    mercator tiles.
 
-    job_queue = DATA_LAKE_JOB_QUEUE
+    The tile cache queue shares the pixETL queue's compute environment
+    (general_nvme, Graviton), so these jobs can start on machines that
+    the pixETL jobs before them have just finished with. The full size
+    fits an m8gd.24xlarge.
+    """
+
+    job_queue = TILE_CACHE_JOB_QUEUE
     job_definition = GDAL_PYTHON_JOB_DEFINITION
-    vcpus = MAX_CORES
-    memory = MAX_MEM
-    num_processes = max(int(MAX_CORES / 2), 1)
+    vcpus = 96
+    memory = 350000
+    num_processes = 48
     attempts = 10
     attempt_duration_seconds = int(DEFAULT_JOB_DURATION * 1.5)
 

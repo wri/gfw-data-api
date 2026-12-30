@@ -39,4 +39,9 @@ gdal_translate -q -co TILED=YES merged.vrt merged.tif
 gdal_translate -q -of COG -co COMPRESS=DEFLATE -co OVERVIEWS=FORCE_USE_EXISTING merged.tif cog.tif
 gdalinfo cog.tif | grep "Overviews: 1024x512"
 
+# Make map tiles, the way raster_tile_cache.py does
+gdal_create -q -of GTiff -ot Byte -bands 4 -outsize 512 512 -burn 1 -a_srs EPSG:3857 -a_ullr -20037508.34 20037508.34 20037508.34 -20037508.34 world.tif
+python /opt/python/8bpp_gdal2tiles.py --zoom=1 --s_srs EPSG:3857 --resampling=near --processes=2 --xyz world.tif tiles
+gdalinfo tiles/1/1/1.png | grep "Size is 256, 256"
+
 echo "OK"
