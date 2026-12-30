@@ -56,8 +56,8 @@ module "batch_pixetl_image" {
 }
 
 # Docker image for all Batch jobs except those requiring PixETL, built for amd64
-# and arm64 under one tag, like batch_pixetl_image: jobs on the on-demand and
-# tile_cache queues run it on Graviton, all others on x86.
+# and arm64 under one tag, like batch_pixetl_image: jobs on the on-demand, pixetl
+# and tile_cache queues run it on Graviton, all others on x86.
 module "batch_universal_image" {
   source          = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/container_registry?ref=v0.4.2.21"
   image_name      = substr(lower("${local.project}-universal${local.name_suffix}"), 0, 64)

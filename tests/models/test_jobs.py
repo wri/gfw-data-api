@@ -125,13 +125,13 @@ def test_raster_jobs_use_the_queue_for_their_hardware():
         TILE_CACHE_JOB_QUEUE,
     )
 
-    assert PixETLJob.__fields__["job_queue"].default == PIXETL_JOB_QUEUE
+    for job_class in (PixETLJob, CopySoloTilesJob):
+        assert job_class.__fields__["job_queue"].default == PIXETL_JOB_QUEUE
     assert RasterTileCacheJob.__fields__["job_queue"].default == TILE_CACHE_JOB_QUEUE
     for job_class in (
         ResampleJob,
         GDALDEMJob,
         UnifyProjectionJob,
-        CopySoloTilesJob,
         TileCacheJob,
     ):
         assert job_class.__fields__["job_queue"].default == DATA_LAKE_JOB_QUEUE

@@ -235,12 +235,20 @@ class UnifyProjectionJob(Job):
 
 class CopySoloTilesJob(Job):
     """Use for copying tiles that are missing from another raster tile set
-    (copy_solo_tiles.sh)."""
+    (copy_solo_tiles.sh).
 
-    job_queue = DATA_LAKE_JOB_QUEUE
+    S3 does the copying, so this needs little CPU or memory. It follows
+    a pixETL job, so on the same queue it can start on the machine that
+    job used.
+
+    NOTE: Not safe to retry! Tiles copied by a failed attempt would be
+    left out of nonoverlap.geojson.
+    """
+
+    job_queue = PIXETL_JOB_QUEUE
     job_definition = GDAL_PYTHON_JOB_DEFINITION
-    vcpus = MAX_CORES
-    memory = MAX_MEM
-    num_processes = max(int(MAX_CORES / 2), 1)
-    attempts = 10
+    vcpus = 4
+    memory = 8000
+    num_processes = 16
+    attempts = 1
     attempt_duration_seconds = int(DEFAULT_JOB_DURATION * 1.5)
