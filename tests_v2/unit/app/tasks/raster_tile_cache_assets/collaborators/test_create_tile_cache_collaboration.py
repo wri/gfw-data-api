@@ -254,33 +254,3 @@ class TestCreateTileCacheCollaboration:
 
         args, _ = create_tile_cache_mock.call_args_list[-1]
         assert args[6][-1].job_definition == "source reprojection job"
-
-    @pytest.mark.asyncio
-    async def test_is_called_with_a_bit_depth_from_the_symbology_info(
-        self,
-        get_asset_dummy,
-        web_mercator_dummy,
-        symbology_constructor_dummy,
-        callback_constructor_dummy,
-        create_tile_cache_mock,
-        execute_dummy,
-        tile_cache_asset_uuid,
-        creation_options_dict,
-        source_asset,
-        reprojection,
-        symbology_info,
-        job,
-        change_log,
-    ):
-        get_asset_dummy.return_value = source_asset
-        symbology_constructor_dummy.__getitem__.return_value = symbology_info
-        web_mercator_dummy.return_value = reprojection
-        create_tile_cache_mock.return_value = job
-        execute_dummy.return_value = change_log
-
-        await raster_tile_cache_asset(
-            "test_dataset", "2022", tile_cache_asset_uuid, creation_options_dict
-        )
-
-        args, _ = create_tile_cache_mock.call_args_list[-1]
-        assert args[7] == 8

@@ -138,7 +138,6 @@ def reprojection(job):
 @pytest.fixture()
 def symbology_info(symbology_job):
     return SymbologyInfo(
-        8,
         1,
         AsyncMock(
             spec_set=SymbologyFuncType,

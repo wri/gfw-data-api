@@ -6,7 +6,6 @@ from typing import (
     DefaultDict,
     Dict,
     List,
-    Literal,
     NamedTuple,
     Optional,
     Sequence,
@@ -44,7 +43,6 @@ SymbologyFuncType = Callable[
 
 
 class SymbologyInfo(NamedTuple):
-    bit_depth: Literal[8, 16]
     req_input_bands: Optional[List[int]]
     function: SymbologyFuncType
 
@@ -664,21 +662,19 @@ async def _merge_assets(
 
 
 _symbology_constructor: Dict[str, SymbologyInfo] = {
-    ColorMapType.date_conf_intensity: SymbologyInfo(
-        8, [1], date_conf_intensity_symbology
-    ),
+    ColorMapType.date_conf_intensity: SymbologyInfo([1], date_conf_intensity_symbology),
     ColorMapType.date_conf_intensity_multi_8: SymbologyInfo(
-        8, [1], date_conf_intensity_multi_8_symbology
+        [1], date_conf_intensity_multi_8_symbology
     ),
-    ColorMapType.year_intensity: SymbologyInfo(8, [1], value_intensity_symbology),
-    ColorMapType.value_intensity: SymbologyInfo(8, [1, 2], value_intensity_symbology),
-    ColorMapType.gradient: SymbologyInfo(8, [1], colormap_symbology),
-    ColorMapType.gradient_intensity: SymbologyInfo(8, [1], colormap_symbology),
-    ColorMapType.discrete: SymbologyInfo(8, [1], colormap_symbology),
-    ColorMapType.discrete_intensity: SymbologyInfo(8, [1], colormap_symbology),
+    ColorMapType.year_intensity: SymbologyInfo([1], value_intensity_symbology),
+    ColorMapType.value_intensity: SymbologyInfo([1, 2], value_intensity_symbology),
+    ColorMapType.gradient: SymbologyInfo([1], colormap_symbology),
+    ColorMapType.gradient_intensity: SymbologyInfo([1], colormap_symbology),
+    ColorMapType.discrete: SymbologyInfo([1], colormap_symbology),
+    ColorMapType.discrete_intensity: SymbologyInfo([1], colormap_symbology),
 }
 
 symbology_constructor: DefaultDict[str, SymbologyInfo] = defaultdict(
-    lambda: SymbologyInfo(8, None, no_symbology)
+    lambda: SymbologyInfo(None, no_symbology)
 )
 symbology_constructor.update(**_symbology_constructor)

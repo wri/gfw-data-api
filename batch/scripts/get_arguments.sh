@@ -55,11 +55,6 @@ do
       shift # past argument
       shift # past value
       ;;
-      -b|--bit_depth)
-      BIT_DEPTH="$2"
-      shift # past argument
-      shift # past value
-      ;;
       --block_size)
       BLOCK_SIZE="$2"
       shift # past argument

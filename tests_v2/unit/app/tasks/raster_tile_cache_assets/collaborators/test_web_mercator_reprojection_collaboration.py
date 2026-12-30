@@ -13,7 +13,6 @@ from . import MODULE_PATH_UNDER_TEST
 @pytest.fixture()
 def no_symbology_info():
     return SymbologyInfo(
-        8,
         1,
         no_symbology,
     )

@@ -178,8 +178,6 @@ async def raster_tile_cache_asset(
         )
         job_list += symbology_jobs
 
-        bit_depth: int = symbology_constructor[symbology_co.symbology.type].bit_depth
-
         # The symbology-specific function (above) returns the URI of the
         # final asset. Create the actual tile cache based on that.
         if zoom_level <= max_static_zoom:
@@ -191,7 +189,6 @@ async def raster_tile_cache_asset(
                 implementation,
                 callback_constructor(asset_id),
                 [*symbology_jobs, source_reprojection_job],
-                bit_depth,
                 max_static_zoom,
             )
             job_list.append(tile_cache_job)
