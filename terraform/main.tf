@@ -41,13 +41,17 @@ module "app_docker_image" {
   force_delete = var.force_delete_ecr_repos
 }
 
-# Docker image for PixETL Batch jobs
+# Docker image for PixETL Batch jobs, built for amd64 and arm64 under one tag:
+# pixETL jobs run it on Graviton (general_nvme), resample jobs on x86
+# (data_lake_writer). hash_script hashes only batch/ and the platforms.
 module "batch_pixetl_image" {
-  source          = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/container_registry?ref=v0.4.2.13"
+  source          = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/container_registry?ref=v0.4.2.21"
   image_name      = substr(lower("${local.project}-pixetl${local.name_suffix}"), 0, 64)
   root_dir        = "${path.root}/../"
   docker_path     = "batch"
   docker_filename = "pixetl.dockerfile"
+  push_script     = "${path.root}/scripts/buildx_push_multiarch.sh"
+  hash_script     = "${path.root}/scripts/hash_multiarch.sh"
   force_delete    = var.force_delete_ecr_repos
 }
 
@@ -170,6 +174,40 @@ module "batch_data_lake_writer" {
   compute_environment_name = "data_lake_writer"
 }
 
+# Graviton (arm64) m-family instances with local NVMe: the pixetl queue's only
+# compute environment. pixETL jobs must fit one of its instance types
+# (pixetl_job_vcpus, pixetl_job_memory) or they wait in RUNNABLE.
+# BEST_FIT_PROGRESSIVE falls back to other sizes and types when the cheapest
+# one that fits is unavailable.
+module "batch_general_nvme" {
+  source       = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.22"
+  architecture = "arm64"
+  ecs_role_policy_arns = [
+    aws_iam_policy.query_batch_jobs.arn,
+    aws_iam_policy.s3_read_only.arn,
+    data.terraform_remote_state.core.outputs.iam_policy_s3_write_data-lake_arn,
+    data.terraform_remote_state.tile_cache.outputs.tile_cache_bucket_write_policy_arn,
+    data.terraform_remote_state.core.outputs.secrets_postgresql-reader_policy_arn,
+    data.terraform_remote_state.core.outputs.secrets_postgresql-writer_policy_arn,
+    data.terraform_remote_state.core.outputs.secrets_read-gfw-gee-export_policy_arn
+  ]
+  key_pair  = var.key_pair
+  max_vcpus = var.general_nvme_max_vcpus
+  project   = local.project
+  security_group_ids = [
+    data.terraform_remote_state.core.outputs.default_security_group_id,
+    data.terraform_remote_state.core.outputs.postgresql_security_group_id
+  ]
+  subnets                  = data.terraform_remote_state.core.outputs.private_subnet_ids
+  suffix                   = local.name_suffix
+  tags                     = merge(local.tags, { Job = "pixetl" })
+  use_ephemeral_storage    = true
+  launch_type              = "EC2"
+  instance_types           = var.general_nvme_instance_types
+  allocation_strategy      = "BEST_FIT_PROGRESSIVE"
+  compute_environment_name = "general_nvme"
+}
+
 # Creating compute environment for cogify jobs
 # Should always use EC2 instances, since jobs run for so long.
 module "batch_cogify" {
@@ -203,7 +241,7 @@ module "batch_job_queues" {
   source                             = "./modules/batch"
   aurora_compute_environment_arn     = module.batch_aurora_writer.arn
   data_lake_compute_environment_arn  = module.batch_data_lake_writer.arn
-  pixetl_compute_environment_arn     = module.batch_data_lake_writer.arn
+  pixetl_compute_environment_arn     = module.batch_general_nvme.arn
   tile_cache_compute_environment_arn = module.batch_data_lake_writer.arn
   cogify_compute_environment_arn     = module.batch_cogify.arn
   environment                        = var.environment

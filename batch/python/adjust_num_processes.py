@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import os
+import sys
 
 import boto3
 
@@ -23,15 +24,22 @@ def calc_num_processes(job_id: str, original_num_proc, batch_client):
     return new_num_proc
 
 
+def original_value(argv, environ) -> int:
+    """Starting value to halve: the first argument if given, else
+    NUM_PROCESSES, CORES or the CPU count."""
+    if len(argv) > 1:
+        return int(argv[1])
+    value = environ.get("NUM_PROCESSES", environ.get("CORES", os.cpu_count()))
+    if value is None:
+        raise ValueError("Neither number of processes nor number of cores are set")
+    return int(value)
+
+
 if __name__ == "__main__":
     job_id = os.getenv("AWS_BATCH_JOB_ID")
     if job_id is None:
         raise ValueError("No AWS Batch Job ID found")
-    original_num_proc = os.getenv("NUM_PROCESSES", os.getenv("CORES", os.cpu_count()))
-    if original_num_proc is None:
-        raise ValueError("Neither number of processes nor number of cores are set")
-    else:
-        original_num_proc = int(original_num_proc)
+    original_num_proc = original_value(sys.argv, os.environ)
 
     batch_client = boto3.client("batch", region_name=os.getenv("AWS_REGION"))
 

@@ -172,6 +172,33 @@ variable "data_lake_writer_instance_types" {
   ]
 }
 
+variable "general_nvme_instance_types" {
+  type        = list(string)
+  description = "Graviton (arm64) instances with local NVMe SSDs for the general_nvme compute environment, which runs pixETL jobs. Smaller sizes serve pixETL jobs scaled down by zoom level."
+  default = [
+    "m8gd.large", "m8gd.xlarge", "m8gd.2xlarge", "m8gd.4xlarge", "m8gd.8xlarge", "m8gd.12xlarge", "m8gd.16xlarge", "m8gd.24xlarge",
+    "m9gd.large", "m9gd.xlarge", "m9gd.2xlarge", "m9gd.4xlarge", "m9gd.8xlarge", "m9gd.12xlarge", "m9gd.16xlarge", "m9gd.24xlarge"
+  ]
+}
+
+variable "general_nvme_max_vcpus" {
+  type        = number
+  description = "Maximum vCPUs for the general_nvme compute environment, on top of data_lake_max_vcpus within the account's On-Demand vCPU quota."
+  default     = 576
+}
+
+variable "pixetl_job_memory" {
+  type        = number
+  description = "Memory (MiB) requested by pixETL jobs (PIXETL_JOB_MEMORY). With pixetl_job_vcpus it picks the general_nvme instance size: 180000 with 48 vCPUs fits an m8gd.12xlarge, 350000 with 96 an m8gd.24xlarge. It must fit the ECS-registered memory of a general_nvme instance type, or pixETL jobs wait in RUNNABLE."
+  default     = 180000
+}
+
+variable "pixetl_job_vcpus" {
+  type        = number
+  description = "vCPUs requested by pixETL jobs (PIXETL_JOB_VCPUS); see pixetl_job_memory. On Graviton pixETL starts one worker per vCPU."
+  default     = 48
+}
+
 variable "api_gateway_usage_plans" {
   type        = map(any)
   description = "Throttling limits for API Gateway"
