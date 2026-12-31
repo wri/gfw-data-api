@@ -30,7 +30,10 @@ stop_monitor() {
 start_monitor() {
   local interval="${MONITOR_INTERVAL_SECONDS:-30}"
   if (( interval > 0 )); then
-    _monitor_resources.sh "${interval}" &
+    # Don't let the monitor hold our stdout, which is report_status.sh's pipe to
+    # tee: if we were killed without running the trap, tee would wait for the
+    # monitor forever. The monitor logs to PID 1's stdout, so nothing is lost.
+    _monitor_resources.sh "${interval}" > /dev/null 2>&1 &
     MONITOR_PID=$!
     trap stop_monitor EXIT
   fi
