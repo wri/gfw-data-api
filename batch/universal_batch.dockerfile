@@ -1,8 +1,8 @@
-FROM ghcr.io/osgeo/gdal:ubuntu-full-3.12.4
+FROM ghcr.io/osgeo/gdal:ubuntu-full-3.10.4
 LABEL desc="Docker image with ALL THE THINGS for use in Batch by the GFW data API"
-LABEL version="v1.1"
+LABEL version="v1.2"
 
-ENV TIPPECANOE_VERSION=2.75.1
+ENV TIPPECANOE_VERSION=2.79.0
 
 ENV VENV_DIR="/.venv"
 
@@ -17,7 +17,7 @@ RUN apt-get update -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv
-COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 
 ENV UV_LINK_MODE=copy \
     UV_PROJECT_ENVIRONMENT=${VENV_DIR}
