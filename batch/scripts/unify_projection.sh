@@ -12,8 +12,9 @@ ME=$(basename "$0")
 
 echo "Reproject to a common CRS"
 
-# Number of gdalwarp processes to run at once.
-WARP_PROCESSES="${WARP_PROCESSES:-48}"
+# Number of gdalwarp processes to run at once. Defaults to NUM_PROCESSES, which
+# report_status.sh halves for each previous attempt that ran out of memory.
+WARP_PROCESSES="${WARP_PROCESSES:-${NUM_PROCESSES:-48}}"
 
 # Per-process memory bounds for gdalwarp, in MB. They are exported so that
 # _warp_and_upload.sh (run by xargs) picks them up.
