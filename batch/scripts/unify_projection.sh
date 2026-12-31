@@ -88,6 +88,20 @@ done
 echo "Download phase took $(( SECONDS - DOWNLOAD_START )) s; warping $(( ${#CMD_ARGS[@]} / 4 )) files with ${WARP_PROCESSES} processes"
 WARP_START=${SECONDS}
 
-echo "${CMD_ARGS[@]}" | xargs -n 4 -P "${WARP_PROCESSES}" _warp_and_upload.sh
+# xargs reports any failed worker as 123, hiding the 137 that makes Batch retry
+# after running out of memory. So workers create this file if they exit with 137.
+# Remove it first: a retry on the same machine reuses this folder.
+export WARP_KILLED_FILE="${PWD}/warp_killed"
+rm -f "${WARP_KILLED_FILE}"
+
+warp_status=0
+echo "${CMD_ARGS[@]}" | xargs -n 4 -P "${WARP_PROCESSES}" _warp_and_upload.sh || warp_status=$?
 
 echo "Warp and upload phase took $(( SECONDS - WARP_START )) s"
+
+# xargs exits with 125 if a worker script was itself killed
+if [[ -e "${WARP_KILLED_FILE}" || ${warp_status} -eq 125 ]]; then
+  echo "A warp worker was killed (likely OOM)! Exiting with 137"
+  exit 137
+fi
+exit "${warp_status}"

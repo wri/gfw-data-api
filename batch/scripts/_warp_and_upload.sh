@@ -9,6 +9,15 @@ set -e
 # $3 - target_crs
 # $4 - remote target file
 
+# Tell unify_projection.sh if a command here was killed (likely OOM), since
+# xargs doesn't pass on our exit code
+note_if_killed() {
+  if [[ $? -eq 137 && -n "${WARP_KILLED_FILE}" ]]; then
+    touch "${WARP_KILLED_FILE}"
+  fi
+}
+trap note_if_killed EXIT
+
 if aws s3 ls "$4"; then
   echo "Remote target file $4 already exists, skipping..."
   exit 0
@@ -35,6 +44,9 @@ if [ "${crosses}" = "true" ]; then
 else
   echo "$1 does not cross the dateline"
 fi
+
+# A killed attempt can leave a partial file, which gdalwarp would write into
+rm -f "$2"
 
 echo "Now warping $1 to $2"
 gdalwarp "$1" "$2" -t_srs "$3" "${warp_options[@]}"
