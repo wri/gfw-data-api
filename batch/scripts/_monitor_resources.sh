@@ -184,7 +184,10 @@ on_exit() {
 }
 trap on_exit TERM INT
 
-log "started: interval=${INTERVAL}s vcpus=${NCPU} cgroup=v${CG_VERSION:-unknown}"
+# EC2 gives the instance type as the machine's product name. (Very old types,
+# like m4, say "HVM domU" instead.)
+instance_type=$(cat /sys/class/dmi/id/product_name 2>/dev/null)
+log "started: interval=${INTERVAL}s vcpus=${NCPU} cgroup=v${CG_VERSION:-unknown} instance=${instance_type:-unknown}"
 
 while true; do
   # Sample more often in the first minute, so short jobs are covered too

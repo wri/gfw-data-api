@@ -6,12 +6,14 @@ for any asset made by Batch jobs. Given an asset ID, this gets the list of jobs
 from the asset's change log, their details from AWS Batch and their logs from
 CloudWatch, and writes to a folder:
 
-  jobs.csv         one row per job: size, times, attempts, CPU, memory and swap
+  jobs.csv         one row per job: size, instance type, times, attempts, CPU,
+                   memory and swap
   report.pdf       a timeline of the jobs, and their usage by zoom level
   logs/*.json      one log per attempt, which plot_monitor_log.py can plot
   change_log.json, job_details.json
 
-CPU, memory and swap are only known for jobs that ran _monitor_resources.sh.
+Instance type, CPU, memory and swap are only known for jobs that ran
+_monitor_resources.sh.
 
 Batch forgets about jobs after a week or so. Run this again on the same folder
 to update a report while jobs are still running, or to remake one later: logs of
@@ -54,6 +56,8 @@ COLORS = (
     "#ec4647",
 )
 WAITING_COLOR = "#dddddd"
+# From the first line that _monitor_resources.sh logs
+INSTANCE_TYPE = re.compile(r"\[monitor\] started: .* instance=(\w+\.[\w-]+)")
 
 
 # --------------------------------------------------------------------------
@@ -180,6 +184,19 @@ def get_size(job):
     return vcpus, memory / 1024
 
 
+def get_instance_types(log_paths):
+    """List the instance types that a job's attempts ran on."""
+    types = []
+    for path in log_paths:
+        for event in json.loads(path.read_text())["events"] if path.exists() else []:
+            match = INSTANCE_TYPE.search(event["message"])
+            if match:
+                if match[1] not in types:
+                    types.append(match[1])
+                break
+    return types
+
+
 def summarize(job, all_jobs, now, log_paths):
     step, zoom = get_step_and_zoom(job)
     vcpus, memory = get_size(job)
@@ -191,6 +208,7 @@ def summarize(job, all_jobs, now, log_paths):
         "status": job["status"],
         "vcpus": vcpus,
         "memory_gib": memory,
+        "instance_type": " ".join(get_instance_types(log_paths)) or None,
         "attempts": len(attempts),
         "waited_min": None,
         "ran_min": None,
@@ -279,6 +297,7 @@ def print_table(rows):
         ("peak_job_swap_gib", "swap", 6),
         ("peak_machine_swap_gib", "m.swap", 6),
         ("shared_machine_with", "shared", 6),
+        ("instance_type", "instance", 14),
     )
     width = max(len(row["step"]) for row in rows)
     decimals = {"waited_min", "ran_min", "peak_job_swap_gib", "peak_machine_swap_gib"}
