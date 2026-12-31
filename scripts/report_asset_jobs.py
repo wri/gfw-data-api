@@ -459,7 +459,8 @@ def main():
         log_paths = []
         for n, attempt in enumerate(get_attempts(job), start=1):
             if attempt["stream"]:
-                path = folder / "logs" / f"{job['jobName']}.{n}.json"
+                # Names alone aren't unique: appending to a table reuses them
+                path = folder / "logs" / f"{job['jobName']}.{job['jobId']}.{n}.json"
                 get_log(logs, attempt["stream"], attempt["stop"] is not None, path)
                 log_paths.append(path)
         results.append(summarize(job, all_jobs, now, log_paths))
