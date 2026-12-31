@@ -29,4 +29,10 @@ fi
 
 echo "Generate raster tile cache with GDAL2Tiles and upload to target S3 bucket"
 
+# Log CPU, memory, disk and network use every MONITOR_INTERVAL_SECONDS (0
+# disables), as "[monitor]" lines in the container log. See
+# _monitor_resources.sh for what they mean.
+. _monitor_helpers.sh
+start_monitor
+
 raster_tile_cache.py  "${ARG_ARRAY[@]}" "${POSITIONAL[@]}"

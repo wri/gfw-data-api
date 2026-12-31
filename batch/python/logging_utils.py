@@ -35,5 +35,7 @@ def log_client_configurer(queue):
     """Run this in child processes to configure sending logs to parent."""
     h = QueueHandler(queue)
     root = logging.getLogger()
-    root.addHandler(h)
+    # Replace any existing handlers rather than adding one: this is called for
+    # every tile, and each extra handler logs every message again.
+    root.handlers = [h]
     root.setLevel(logging.INFO)

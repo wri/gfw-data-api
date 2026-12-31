@@ -17,6 +17,12 @@ set -e
 ME=$(basename "$0")
 . get_arguments.sh "$@"
 
+# Log CPU, memory, disk and network use every MONITOR_INTERVAL_SECONDS (0
+# disables), as "[monitor]" lines in the container log. See
+# _monitor_resources.sh for what they mean.
+. _monitor_helpers.sh
+start_monitor
+
 set -x
 if [ -n "$NO_DATA" ]; then
     NO_DATA="-a_nodata ${NO_DATA}"
@@ -37,7 +43,7 @@ if ! aws s3 ls  "${PREFIX}/${IMPLEMENTATION}_merged.tif"; then
 	done
     else
 	# Else copy all TIF files in the specified folder.
-	aws s3 cp --recursive --exclude "*" --include "*.tif" "${SRC}" .
+	aws s3 cp --no-progress --recursive --exclude "*" --include "*.tif" "${SRC}" .
     fi
 fi
 
@@ -49,7 +55,7 @@ if [[ ${BLOCK_SIZE} -ge 2048 ]]; then
   gdal_translate -of COG -co COMPRESS=DEFLATE -co PREDICTOR=2 -co BLOCKSIZE="${BLOCK_SIZE}" -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS -co OVERVIEWS=AUTO -co OVERVIEW_RESAMPLING="${RESAMPLE}" --config COMPRESS_OVERVIEW DEFLATE -co SPARSE_OK=TRUE --config GDAL_CACHEMAX 70% --config GDAL_NUM_THREADS ALL_CPUS ${NO_DATA} "${IMPLEMENTATION}_merged.vrt" "${IMPLEMENTATION}.tif"
 else
   if [[ $(aws s3 ls "${PREFIX}/${IMPLEMENTATION}_merged.tif") ]]; then
-    aws s3 cp "${PREFIX}/${IMPLEMENTATION}_merged.tif" "${IMPLEMENTATION}_merged.tif"
+    aws s3 cp --no-progress "${PREFIX}/${IMPLEMENTATION}_merged.tif" "${IMPLEMENTATION}_merged.tif"
   else
     # create VRT of input files so we can use gdal_translate
     gdalbuildvrt "${IMPLEMENTATION}_merged.vrt" *.tif
@@ -64,7 +70,7 @@ else
   fi
 
   if [[ $(aws s3 ls "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr") ]]; then
-    aws s3 cp "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr" "${IMPLEMENTATION}_merged.tif.ovr"
+    aws s3 cp --no-progress "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr" "${IMPLEMENTATION}_merged.tif.ovr"
   else
     # generate overviews externally
     gdaladdo "${IMPLEMENTATION}_merged.tif" -r "${RESAMPLE}" -ro --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 70% --config COMPRESS_OVERVIEW ZSTD --config ZSTD_LEVEL_OVERVIEW 1
@@ -76,7 +82,7 @@ else
 fi
 
 # upload to data lake
-aws s3 cp "${IMPLEMENTATION}.tif" "${TARGET}"
+aws s3 cp --no-progress "${IMPLEMENTATION}.tif" "${TARGET}"
 
 # delete intermediate file
 aws s3 rm "${PREFIX}/${IMPLEMENTATION}_merged.tif"

@@ -203,6 +203,44 @@ def download_tile(args: Tuple[str, str, Queue, Callable]) -> str:
     return local_src_file_path
 
 
+def run_gdal(cmd: List[str], description: str, logger) -> float:
+    """Run a GDAL command, returning how many seconds it took."""
+    env = dict(
+        os.environ,
+        GDAL_CACHEMAX=f"{CACHE_MEM}",
+        VRT_SHARED_SOURCE="0",
+    )
+
+    logger.log(logging.INFO, f"Begin {description} with the command {cmd}")
+
+    tic = time.perf_counter()
+    proc = subprocess.run(
+        cmd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        errors="replace",
+    )
+    duration = time.perf_counter() - tic
+
+    if proc.returncode == -9:
+        logger.log(
+            logging.ERROR,
+            f"{description} was killed with signal 9 (likely OOM)! Output: {proc.stdout}",
+        )
+        raise SubprocessKilledError
+    if proc.returncode != 0:
+        logger.log(
+            logging.ERROR,
+            f"{description} FAILED with exit code {proc.returncode}. Output: {proc.stdout}",
+        )
+        raise Exception(f"{description} failed")
+
+    logger.log(logging.INFO, f"Finished {description} in {duration:0.4f} seconds")
+    return duration
+
+
 def scale_raster(
     tile_bounds: Bounds,
     width: int,
@@ -232,50 +270,7 @@ def scale_raster(
         vrt_path,
         scaled_tile_path,
     ]
-    env = dict(
-        os.environ,
-        GDAL_CACHEMAX=f"{CACHE_MEM}",
-        VRT_SHARED_SOURCE="0",
-    )
-
-    logger.log(
-        logging.INFO,
-        f"Begin scaling/extracting {vrt_path} to {scaled_tile_path} with the command {cmd}",
-    )
-
-    tic = time.perf_counter()
-    proc = subprocess.Popen(
-        cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
-    )
-    pid = proc.pid
-    while proc.poll() is None:
-        mem = psutil.Process(pid).memory_info().rss / (1024**2)
-        logger.log(
-            logging.INFO,
-            f"Scaling process {pid} currently consuming {mem} MB of memory",
-        )
-        time.sleep(10)
-    toc = time.perf_counter()
-
-    if proc.returncode == -9:
-        logger.log(
-            logging.ERROR,
-            f"Scaling subprocess {pid} killed with signal 9 (likely OOM)!",
-        )
-        raise SubprocessKilledError
-    if proc.returncode != 0:
-        logger.log(
-            logging.ERROR,
-            f"Scaling subprocess {pid} FAILED with exit code {proc.returncode}",
-        )
-        logger.log(logging.ERROR, proc.stdout)
-        raise Exception(f"Scaling {vrt_path} failed")
-
-    logger.log(
-        logging.INFO,
-        f"Scaling {vrt_path} to {scaled_tile_path} took {toc - tic:0.4f} seconds",
-    )
-    return toc - tic
+    return run_gdal(cmd, f"scaling {vrt_path} to {scaled_tile_path}", logger)
 
 
 def warp_raster(
@@ -304,49 +299,7 @@ def warp_raster(
         source_path,
         target_path,
     ]
-    env = dict(
-        os.environ,
-        GDAL_CACHEMAX=f"{CACHE_MEM}",
-        VRT_SHARED_SOURCE="0",
-    )
-
-    logger.log(
-        logging.INFO,
-        f"Begin warping of {source_path} to {target_path} with the command {cmd}",
-    )
-
-    tic = time.perf_counter()
-    proc = subprocess.Popen(
-        cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
-    )
-    pid = proc.pid
-    while proc.poll() is None:
-        mem = psutil.Process(pid).memory_info().rss / (1024**2)
-        logger.log(
-            logging.INFO, f"Warp process {pid} currently consuming {mem} MB of memory"
-        )
-        time.sleep(10)
-    toc = time.perf_counter()
-
-    if proc.returncode == -9:
-        logger.log(
-            logging.ERROR,
-            "Warping subprocess killed with signal 9 (likely OOM)!",
-        )
-        raise SubprocessKilledError
-    if proc.returncode != 0:
-        logger.log(
-            logging.ERROR,
-            f"Warping FAILED with exit code {proc.returncode}",
-        )
-        logger.log(logging.ERROR, proc.stdout)
-        raise Exception(f"Warping {source_path} failed")
-
-    logger.log(
-        logging.INFO,
-        f"Warping {source_path} to {target_path} took {toc - tic:0.4f} seconds",
-    )
-    return toc - tic
+    return run_gdal(cmd, f"warping {source_path} to {target_path}", logger)
 
 
 def compress_raster(source_path, target_path, logger):
@@ -360,54 +313,11 @@ def compress_raster(source_path, target_path, logger):
         source_path,
         target_path,
     ]
-    env = dict(
-        os.environ,
-        GDAL_CACHEMAX=f"{CACHE_MEM}",
-        VRT_SHARED_SOURCE="0",
-    )
-
-    logger.log(
-        logging.INFO,
-        f"Begin compression of {source_path} to {target_path} with the command {cmd}",
-    )
-
-    tic = time.perf_counter()
-    proc = subprocess.Popen(
-        cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
-    )
-    pid = proc.pid
-    while proc.poll() is None:
-        mem = psutil.Process(pid).memory_info().rss / (1024**2)
-        logger.log(
-            logging.INFO,
-            f"Compression process {pid} currently consuming {mem} MB of memory",
-        )
-        time.sleep(10)
-    toc = time.perf_counter()
-
-    if proc.returncode == -9:
-        logger.log(
-            logging.ERROR,
-            f"Compression subprocess {pid} killed with signal 9 (likely OOM)!",
-        )
-        raise SubprocessKilledError
-    if proc.returncode != 0:
-        logger.log(
-            logging.ERROR,
-            f"Compressing subprocess {pid} FAILED with exit code {proc.returncode}",
-        )
-        logger.log(logging.ERROR, proc.stdout)
-        raise Exception(f"Compressing {source_path} failed")
-
-    logger.log(
-        logging.INFO,
-        f"Compressing {source_path} to {target_path} took {toc - tic:0.4f} seconds",
-    )
-    return toc - tic
+    return run_gdal(cmd, f"compressing {source_path} to {target_path}", logger)
 
 
 def process_tile(
-    args: Tuple[str, Bounds, str, int, str, str, str, CRS, Queue, Callable]
+    args: Tuple[str, Bounds, str, int, str, str, str, CRS, Queue, Callable],
 ) -> str:
     """Extract a tile from a source VRT, compress and upload it."""
     (

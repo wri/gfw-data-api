@@ -15,6 +15,12 @@ ME=$(basename "$0")
 
 echo "Reproject to WM and resample"
 
+# Log CPU, memory, disk and network use every MONITOR_INTERVAL_SECONDS (0
+# disables), as "[monitor]" lines in the container log. See
+# _monitor_resources.sh for what they mean.
+. _monitor_helpers.sh
+start_monitor
+
 # Build an array of arguments to pass to resample.py
 ARG_ARRAY=("--dataset" "${DATASET}" "--version" "${VERSION}")
 
