@@ -43,7 +43,7 @@ if ! aws s3 ls  "${PREFIX}/${IMPLEMENTATION}_merged.tif"; then
 	done
     else
 	# Else copy all TIF files in the specified folder.
-	aws s3 cp --recursive --exclude "*" --include "*.tif" "${SRC}" .
+	aws s3 cp --no-progress --recursive --exclude "*" --include "*.tif" "${SRC}" .
     fi
 fi
 
@@ -55,7 +55,7 @@ if [[ ${BLOCK_SIZE} -ge 1024 ]]; then
   gdal_translate -of COG -co COMPRESS=DEFLATE -co PREDICTOR=2 -co BLOCKSIZE="${BLOCK_SIZE}" -co BIGTIFF=IF_SAFER -co NUM_THREADS=ALL_CPUS -co OVERVIEWS=AUTO -co OVERVIEW_RESAMPLING="${RESAMPLE}" --config COMPRESS_OVERVIEW DEFLATE -co SPARSE_OK=TRUE --config GDAL_CACHEMAX 70% --config GDAL_NUM_THREADS ALL_CPUS ${NO_DATA} "${IMPLEMENTATION}_merged.vrt" "${IMPLEMENTATION}.tif"
 else
   if [[ $(aws s3 ls "${PREFIX}/${IMPLEMENTATION}_merged.tif") ]]; then
-    aws s3 cp "${PREFIX}/${IMPLEMENTATION}_merged.tif" "${IMPLEMENTATION}_merged.tif"
+    aws s3 cp --no-progress "${PREFIX}/${IMPLEMENTATION}_merged.tif" "${IMPLEMENTATION}_merged.tif"
   else
     # create VRT of input files so we can use gdal_translate
     gdalbuildvrt "${IMPLEMENTATION}_merged.vrt" *.tif
@@ -66,7 +66,7 @@ else
   fi
 
   if [[ $(aws s3 ls "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr") ]]; then
-    aws s3 cp "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr" "${IMPLEMENTATION}_merged.tif.ovr"
+    aws s3 cp --no-progress "${PREFIX}/${IMPLEMENTATION}_merged.tif.ovr" "${IMPLEMENTATION}_merged.tif.ovr"
   else
     # generate overviews externally
     gdaladdo "${IMPLEMENTATION}_merged.tif" -r "${RESAMPLE}" -ro --config GDAL_NUM_THREADS ALL_CPUS --config GDAL_CACHEMAX 70% --config COMPRESS_OVERVIEW DEFLATE --config PREDICTOR_OVERVIEW 2 --config ZLEVEL_OVERVIEW 1
@@ -78,7 +78,7 @@ else
 fi
 
 # upload to data lake
-aws s3 cp "${IMPLEMENTATION}.tif" "${TARGET}"
+aws s3 cp --no-progress "${IMPLEMENTATION}.tif" "${TARGET}"
 
 # delete intermediate file
 aws s3 rm "${PREFIX}/${IMPLEMENTATION}_merged.tif"
