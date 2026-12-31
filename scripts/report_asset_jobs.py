@@ -64,13 +64,17 @@ INSTANCE_TYPE = re.compile(r"\[monitor\] started: .* instance=(\w+\.[\w-]+)")
 # Getting the data
 # --------------------------------------------------------------------------
 def get_job_ids(api_url, asset_id, folder):
-    """Get the asset's job IDs from its change log."""
+    """Get the asset's job IDs from its change log, falling back on the saved
+    one if the API can't provide it."""
     path = folder / "change_log.json"
-    if not path.exists():
-        url = f"{api_url.rstrip('/')}/asset/{asset_id}/change_log"
+    url = f"{api_url.rstrip('/')}/asset/{asset_id}/change_log"
+    try:
         with urllib.request.urlopen(url, timeout=60) as response:
             change_log = json.load(response)
-    else:
+    except (OSError, ValueError) as error:
+        if not path.exists():
+            raise
+        print(f"Couldn't get the change log ({error}), using the saved one")
         change_log = json.loads(path.read_text())
 
     job_ids = []
