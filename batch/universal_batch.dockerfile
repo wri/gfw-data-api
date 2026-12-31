@@ -1,4 +1,4 @@
-FROM ghcr.io/osgeo/gdal:ubuntu-full-3.10.4
+FROM ghcr.io/osgeo/gdal:ubuntu-full-3.10.3
 LABEL desc="Docker image with ALL THE THINGS for use in Batch by the GFW data API"
 LABEL version="v1.2"
 
