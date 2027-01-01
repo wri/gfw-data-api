@@ -162,14 +162,17 @@ class PixETLJob(Job):
 class ResampleJob(PixETLJob):
     """Use for resampling raster tiles (resample.sh) in the PixETL image.
 
-    Same job definition as PixETLJob, on the data lake queue and sized by
-    MAX_CORES and MAX_MEM: resample.py has no memory admission.
+    Same job definition as PixETLJob, but warping the top zoom level can
+    take 7.5 GB per process, more than the pixETL queue's machines have.
+    So this runs on the on-demand queue's memory optimized ones
+    (Graviton, like the pixETL queue's). The full size needs an
+    r8gd.24xlarge.
     """
 
-    job_queue = DATA_LAKE_JOB_QUEUE
-    vcpus = MAX_CORES
-    memory = MAX_MEM
-    num_processes = max(int(MAX_CORES * 2 / 3), 1)
+    job_queue = ON_DEMAND_COMPUTE_JOB_QUEUE
+    vcpus = 96
+    memory = 700000
+    num_processes = 64
     zoom_shrink = 1.5
 
 
@@ -177,7 +180,8 @@ class GDALCOGJob(Job):
     """Use for creating COG files using GDAL Python docker in on-demand compute
     queue.
 
-    That queue's only compute environment is batch_cogify (Graviton).
+    That queue's only compute environment is batch_cogify (Graviton),
+    which resample jobs use too.
     """
 
     job_queue = ON_DEMAND_COMPUTE_JOB_QUEUE

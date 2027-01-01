@@ -149,7 +149,7 @@ module "batch_aurora_writer" {
 }
 
 
-# Create compute environment for data lake writing, resampling, and vector tile cache jobs
+# Create compute environment for data lake writing and vector tile cache jobs
 # Currently does EC2 instances, not spot instances.
 module "batch_data_lake_writer" {
   source = "git::https://github.com/wri/gfw-terraform-modules.git//terraform/modules/compute_environment?ref=v0.4.2.13"
@@ -214,9 +214,9 @@ module "batch_general_nvme" {
   compute_environment_name = "general_nvme"
 }
 
-# Graviton (arm64) compute environment for the on-demand queue: cogify jobs, and
-# the NDJSON export for static vector tile caches. Batch doesn't allow mixing
-# architectures in a queue, so all of its jobs run on arm64.
+# Graviton (arm64) compute environment for the on-demand queue: cogify and
+# resample jobs, and the NDJSON export for static vector tile caches. Batch
+# doesn't allow mixing architectures in a queue, so all of its jobs run on arm64.
 # Should always use EC2 instances, since jobs run for so long.
 # The AMI is pinned because changing it replaces the compute environment, which
 # terminates running jobs.

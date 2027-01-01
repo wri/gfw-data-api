@@ -90,19 +90,14 @@ def test_scaled_pixetl_job_scales_explicit_worker_count():
     assert _env(job)["PROCESS_WORKERS"] == "4"
 
 
-def test_resample_job_keeps_max_size_while_pixetl_jobs_use_their_own():
+def test_resample_and_pixetl_jobs_have_their_own_sizes():
     from app.models.pydantic.jobs import PixETLJob, ResampleJob
-    from app.settings.globals import (
-        MAX_CORES,
-        MAX_MEM,
-        PIXETL_JOB_MEMORY,
-        PIXETL_JOB_VCPUS,
-    )
+    from app.settings.globals import PIXETL_JOB_MEMORY, PIXETL_JOB_VCPUS
 
     assert PixETLJob.__fields__["memory"].default == PIXETL_JOB_MEMORY
     assert PixETLJob.__fields__["vcpus"].default == PIXETL_JOB_VCPUS
-    assert ResampleJob.__fields__["memory"].default == MAX_MEM
-    assert ResampleJob.__fields__["vcpus"].default == MAX_CORES
+    assert ResampleJob.__fields__["memory"].default == 700000
+    assert ResampleJob.__fields__["vcpus"].default == 96
     # Same job definition as PixETLJob.
     assert ResampleJob.__fields__["job_definition"].default == (
         PixETLJob.__fields__["job_definition"].default
@@ -121,6 +116,7 @@ def test_raster_jobs_use_the_queue_for_their_hardware():
     )
     from app.settings.globals import (
         DATA_LAKE_JOB_QUEUE,
+        ON_DEMAND_COMPUTE_JOB_QUEUE,
         PIXETL_JOB_QUEUE,
         TILE_CACHE_JOB_QUEUE,
     )
@@ -128,8 +124,8 @@ def test_raster_jobs_use_the_queue_for_their_hardware():
     for job_class in (PixETLJob, CopySoloTilesJob):
         assert job_class.__fields__["job_queue"].default == PIXETL_JOB_QUEUE
     assert RasterTileCacheJob.__fields__["job_queue"].default == TILE_CACHE_JOB_QUEUE
+    assert ResampleJob.__fields__["job_queue"].default == ON_DEMAND_COMPUTE_JOB_QUEUE
     for job_class in (
-        ResampleJob,
         GDALDEMJob,
         UnifyProjectionJob,
         TileCacheJob,

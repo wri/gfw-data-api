@@ -189,13 +189,13 @@ variable "general_nvme_max_vcpus" {
 
 variable "cogify_ami_id" {
   type        = string
-  description = "ECS-optimized Amazon Linux 2023 arm64 AMI (us-east-1) for cogify jobs. Changing it terminates running COG jobs, so deploy that when there are none. For the newest one: aws ssm get-parameter --region us-east-1 --name /aws/service/ecs/optimized-ami/amazon-linux-2023/arm64/recommended/image_id --query Parameter.Value --output text"
+  description = "ECS-optimized Amazon Linux 2023 arm64 AMI (us-east-1) for the batch_cogify compute environment. Changing it terminates running COG and resample jobs, so deploy that when there are none. For the newest one: aws ssm get-parameter --region us-east-1 --name /aws/service/ecs/optimized-ami/amazon-linux-2023/arm64/recommended/image_id --query Parameter.Value --output text"
   default     = "ami-02d146481e12d23e8"
 }
 
 variable "cogify_instance_types" {
   type        = list(string)
-  description = "Graviton (arm64) memory optimized instances with local NVMe SSDs for the batch_cogify compute environment. Small sizes serve NDJSON exports. COG jobs (GDALCOGJob: 16 vCPUs, 160000 MiB) need at least an 8xlarge."
+  description = "Graviton (arm64) memory optimized instances with local NVMe SSDs for the batch_cogify compute environment. Small sizes serve NDJSON exports. COG jobs (GDALCOGJob: 16 vCPUs, 160000 MiB) need at least an 8xlarge. The biggest resample jobs (ResampleJob: 96 vCPUs, 700000 MiB) need a 24xlarge."
   default = [
     "r8gd.large", "r8gd.xlarge", "r8gd.2xlarge", "r8gd.4xlarge", "r8gd.8xlarge", "r8gd.12xlarge", "r8gd.16xlarge", "r8gd.24xlarge",
     "r7gd.large", "r7gd.xlarge", "r7gd.2xlarge", "r7gd.4xlarge", "r7gd.8xlarge", "r7gd.12xlarge", "r7gd.16xlarge"
