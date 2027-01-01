@@ -17,7 +17,7 @@ dependencies = [
     "pandas==2.3.2",
     "psycopg2~=2.9.12",
     "rasterio~=1.5.2",
-    "setuptools~=83.0.0",
+    "setuptools~=84.1.0",
     "shapely~=2.1.2",
     "SQLAlchemy>=2.0,<2.1",
     "tileputty~=0.2.10"
