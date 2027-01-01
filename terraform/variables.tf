@@ -197,6 +197,7 @@ variable "cogify_instance_types" {
   type        = list(string)
   description = "Graviton (arm64) memory optimized instances with local NVMe SSDs for the batch_cogify compute environment. Small sizes serve NDJSON exports. COG jobs (GDALCOGJob: 16 vCPUs, 115000 MiB) need at least a 4xlarge. The biggest resample jobs (ResampleJob: 96 vCPUs, 700000 MiB) need a 24xlarge."
   default = [
+    "r9gd.large", "r9gd.xlarge", "r9gd.2xlarge", "r9gd.4xlarge", "r9gd.8xlarge", "r9gd.12xlarge", "r9gd.16xlarge", "r9gd.24xlarge",
     "r8gd.large", "r8gd.xlarge", "r8gd.2xlarge", "r8gd.4xlarge", "r8gd.8xlarge", "r8gd.12xlarge", "r8gd.16xlarge", "r8gd.24xlarge",
     "r7gd.large", "r7gd.xlarge", "r7gd.2xlarge", "r7gd.4xlarge", "r7gd.8xlarge", "r7gd.12xlarge", "r7gd.16xlarge"
   ]
