@@ -187,7 +187,7 @@ class GDALCOGJob(Job):
     job_queue = ON_DEMAND_COMPUTE_JOB_QUEUE
     job_definition = GDAL_PYTHON_JOB_DEFINITION
     vcpus = 16
-    memory = 160000
+    memory = 115000  # fits a 4xlarge (128 GiB), with room for ECS and the OS
     num_processes = 16
     attempts = 5
     attempt_duration_seconds = int(DEFAULT_JOB_DURATION * 1.5)
